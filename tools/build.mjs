@@ -38,12 +38,13 @@ fs.writeFileSync(r('js/game.min.js'), '/* Christmas Joker: Snowboard Mayhem — 
 
 // 3. version tag = hash of everything the page loads (busts browser + service-worker caches)
 const hash = crypto.createHash('sha1');
-['js/game.min.js', 'lib/phaser.min.js', 'assets/atlas.png', 'assets/atlas.json', 'assets/reveal.jpg', 'src/web/style.css']
+['js/game.min.js', 'lib/phaser.min.js', 'assets/atlas.png', 'assets/atlas.json', 'assets/reveal.jpg', 'src/web/style.css',
+  ...fs.readdirSync(r('assets/fonts')).filter(f => f.endsWith('.woff2')).map(f => 'assets/fonts/' + f)]
   .forEach(f => fs.existsSync(r(f)) && hash.update(fs.readFileSync(r(f))));
 const V = hash.digest('hex').slice(0, 10);
 
 fs.mkdirSync(r('css'), { recursive: true });
-fs.copyFileSync(r('src/web/style.css'), r('css/style.css'));
+fs.writeFileSync(r('css/style.css'), fs.readFileSync(r('src/web/style.css'), 'utf8').replaceAll('__V__', V));
 const stamp = s => s.replaceAll('__V__', V);
 fs.writeFileSync(r('index.html'), stamp(fs.readFileSync(r('src/web/index.html'), 'utf8')));
 fs.writeFileSync(r('sw.js'), stamp(fs.readFileSync(r('src/web/sw.js'), 'utf8')));

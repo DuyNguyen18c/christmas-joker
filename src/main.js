@@ -8,6 +8,12 @@ SCENES.forEach(C => {
     return create ? create.apply(this, args) : undefined;
   };
 });
+// wait (briefly) for the pixel font, otherwise the first texts would be drawn in a fallback font
+const fontsReady = document.fonts ? Promise.race([
+  Promise.all(['Aă', 'ẠỆỘữ', 'Ğ'].map(t => document.fonts.load('8px Tiny5', t))),
+  new Promise(r => setTimeout(r, 3000))
+]).catch(() => {}) : Promise.resolve();
+fontsReady.then(() => {
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -24,3 +30,4 @@ const game = new Phaser.Game({
 });
 window.__CJ = game;
 window.__CJ_SND = Snd;
+});

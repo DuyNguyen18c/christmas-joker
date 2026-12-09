@@ -25,8 +25,8 @@ class Lobby extends Phaser.Scene {
     });
 
     // character grid
-    g.fillStyle(hex(PAL.k), 0.9).fillRect(8, 129, W - 16, 175);
-    g.fillStyle(hex(PAL.y)).fillRect(8, 129, W - 16, 1).fillRect(8, 303, W - 16, 1);
+    g.fillStyle(hex(PAL.k), 0.9).fillRect(8, 129, W - 16, 179);
+    g.fillStyle(hex(PAL.y)).fillRect(8, 129, W - 16, 1).fillRect(8, 307, W - 16, 1);
     vtxt(this, 14, 139, 'NHÂN VẬT', { size: 10, color: FONT_COLORS.gold, ox: 0 });
     this.sel = this.add.graphics().setDepth(1);
     this.cells = CHARS.map((ch, i) => {
@@ -39,9 +39,9 @@ class Lobby extends Phaser.Scene {
       z.on('pointerdown', () => { Snd.sfx('click'); this.view(i); });
       return { ch, x, y, spr, lab, suf };
     });
-    this.nameT = vtxt(this, 14, 270, '', { size: 11, ox: 0, color: FONT_COLORS.white });
-    this.abT = vtxt(this, 14, 286, '', { size: 8, ox: 0, oy: 0, wrap: W - 30, align: 'left', stroke: null, color: FONT_COLORS.ice });
-    this.abT.y = 279;
+    this.nameT = vtxt(this, 14, 264, '', { size: 11, ox: 0, color: FONT_COLORS.white });
+    this.abT = vtxt(this, 14, 286, '', { px: 8, ox: 0, oy: 0, wrap: W - 30, align: 'left', stroke: null, color: FONT_COLORS.ice });
+    this.abT.y = 274;
     this.btns = [];
     this.refresh();
     this.view(Math.max(0, CHARS.indexOf(Prog.char())));
@@ -80,7 +80,7 @@ class Lobby extends Phaser.Scene {
     this.btns = [];
     if (!own) {
       const can = Prog.wallet() >= ch.price;
-      this.btns.push(button(this, W - 54, 270, 'MUA ' + ch.price, () => this.buy(ch), { w: 84, h: 18, fill: can ? PAL.G : PAL.x, depth: 50 }));
+      this.btns.push(button(this, W - 54, 263, 'MUA ' + ch.price, () => this.buy(ch), { w: 84, h: 16, fill: can ? PAL.G : PAL.x, depth: 50 }));
     }
     const run = button(this, W / 2 + 26, 328, 'CHẠY!', () => this.run(), { w: 130, h: 30, scale: 2, fill: PAL.G });
     this.btns.push(run);

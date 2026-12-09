@@ -30,6 +30,9 @@ tools/
   phaser/          công thức build Phaser rút gọn
 ```
 
+## Font chữ
+Chữ tiếng Việt dùng font pixel **Tiny5** (giấy phép SIL OFL, `assets/fonts/OFL-Tiny5.txt`), vẽ ở khung gấp 4 lần lưới pixel nên chữ vừa giữ chất pixel vừa nét.
+
 ## Sửa game
 
 ```

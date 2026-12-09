@@ -45,11 +45,17 @@ function button(scene, x, y, label, cb, opts = {}) {
 }
 
 function vtxt(scene, x, y, str, o = {}) {
+  // Vietnamese text in the Tiny5 pixel font; the outline is a hard 1-px pixel shadow, not a soft stroke
   const st = {
-    fontFamily: FF, fontSize: (o.size || 10) + 'px', fontStyle: o.bold === false ? 'normal' : 'bold',
-    color: o.color || '#ffffff', align: o.align || 'center', resolution: TEXT_RES
+    fontFamily: PIXEL_FF, fontSize: (o.px || pxSize(o.size || 10)) + 'px', fontStyle: 'normal',
+    color: o.color || '#ffffff', align: o.align || 'center', resolution: TEXT_RES,
+    padding: { x: 2, y: 3 }
   };
-  if (o.stroke !== null) { st.stroke = o.stroke || '#1a0f2e'; st.strokeThickness = o.sw || 3; }
+  if (o.stroke !== null) {
+    const d = (o.sw || 3) >= 4 ? 2 : 1;
+    st.stroke = o.stroke || '#1a0f2e'; st.strokeThickness = d * 2;
+    st.shadow = { offsetX: d, offsetY: d, color: o.stroke || '#1a0f2e', blur: 0, stroke: true, fill: true };
+  }
   if (o.wrap) st.wordWrap = { width: o.wrap, useAdvancedWrap: true };
   if (o.ls) st.lineSpacing = o.ls;
   return scene.add.text(x, y, str, st).setOrigin(o.ox === undefined ? 0.5 : o.ox, o.oy === undefined ? 0.5 : o.oy);
