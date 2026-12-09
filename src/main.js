@@ -7,6 +7,11 @@ SCENES.forEach(C => {
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(W / 2, H / 2);
     return create ? create.apply(this, args) : undefined;
   };
+  // safety net: an unexpected error in one frame must never stop the game loop (frozen screen)
+  const update = C.prototype.update;
+  if (update) C.prototype.update = function (...args) {
+    try { return update.apply(this, args); } catch (e) { console.error(e); }
+  };
 });
 // wait (briefly) for the pixel font, otherwise the first texts would be drawn in a fallback font
 const fontsReady = document.fonts ? Promise.race([

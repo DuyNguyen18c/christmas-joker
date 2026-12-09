@@ -773,6 +773,8 @@ class Game extends Phaser.Scene {
     const nearWin = this.ch.id === 'daica' ? 0.6 : 0.3;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const o = this.active[i];
+      // collecting the last gift clears the slope (reachGoal), which shrinks this list mid-loop
+      if (!o) continue;
       if (o.flying) continue;
       o.y -= mv;
       if (o.y < -60) { this.recycleAt(i); continue; }
