@@ -13,7 +13,8 @@ class Story extends Phaser.Scene {
     const go = () => { store.set('cj_story', '1'); fadeTo(this, 'Game', { endless: false }, 300); };
 
     if (store.get('cj_story', '0') === '1') {
-      const skip = vtxt(this, 8, 13, 'Bỏ qua >>', { size: 10, ox: 0, color: FONT_COLORS.ice }).setDepth(400).setInteractive({ useHandCursor: true });
+      const skip = this.add.image(6, 6, 'dl_btn_skip').setOrigin(0).setDepth(400).setInteractive({ useHandCursor: true });
+      skip.setScale(54 / skip.width);
       skip.on('pointerdown', (p, lx, ly, ev) => { if (ev) ev.stopPropagation(); Snd.sfx('click'); go(); });
     }
 

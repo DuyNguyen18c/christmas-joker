@@ -1,58 +1,78 @@
-// Visual-novel style dialogue box with typewriter text. Tap / Space / Enter advances.
+// Visual-novel style dialogue with typewriter text, drawn with the owner's dialogue asset pack
+// (dl_* frames). Tap / Space / Enter advances; ▶▶ turns on auto-advance.
+const FACE_BUBBLE = { angry: 'b_excl', smug: 'b_dots', sly: 'b_exq', sad: 'b_dots', laugh: 'b_excl' };
+
 function dialogue(scene, lines, onDone, opts = {}) {
-  const depth = opts.depth || 300, top = H - 112;
-  let por = null;
-  const faceKey = i => 'por_' + (opts.faces[Math.min(i, opts.faces.length - 1)]);
+  const depth = opts.depth || 300;
+  // the box: 208 px wide, sitting at the bottom; the frame itself starts ~18 px below the image top
+  const BW = 208, bs = BW / 695, top = H - 6 - Math.round(321 * bs), frameTop = top + Math.round(60 * bs);
+  const box = scene.add.image(W / 2, top, 'dl_box').setOrigin(0.5, 0).setScale(bs).setDepth(depth);
+  const bx = W / 2 - BW / 2;
+  let por = null, bubble = null;
+  const faceOf = i => opts.faces && opts.faces[Math.min(i, opts.faces.length - 1)];
+  const faceKey = i => 'por_' + faceOf(i);
+  const PX0 = W - 4;
   if (opts.faces && scene.textures.exists(faceKey(0))) {
-    por = scene.add.image(W - 4, top + 3, faceKey(0)).setOrigin(1, 1).setDepth(depth - 1).setAlpha(0);
-    scene.tweens.add({ targets: por, alpha: 1, x: W - 2, duration: 400, ease: 'Quad.easeOut' });
+    por = scene.add.image(PX0 + 4, frameTop + 2, faceKey(0)).setOrigin(1, 1).setDepth(depth - 1).setAlpha(0);
+    scene.tweens.add({ targets: por, alpha: 1, x: PX0, duration: 400, ease: 'Quad.easeOut' });
   }
-  const g = scene.add.graphics().setDepth(depth);
-  g.fillStyle(hex(PAL.k)).fillRect(6, top - 2, W - 12, 102);
-  g.fillStyle(hex(PAL.y)).fillRect(7, top - 1, W - 14, 100);
-  g.fillStyle(hex('#24143f')).fillRect(9, top + 1, W - 18, 96);
-  g.fillStyle(hex(PAL.k)).fillRect(11, top - 14, 50, 15);
-  g.fillStyle(hex(PAL.y)).fillRect(12, top - 13, 48, 13);
-  g.fillStyle(hex(PAL.p)).fillRect(13, top - 12, 46, 11);
-  const name = txt(scene, 36, top - 6, opts.name || 'JOKER', 'green').dep(depth + 1);
-  const t = vtxt(scene, 16, top + 8, '', { size: 11, ox: 0, oy: 0, wrap: W - 34, align: 'left', stroke: null, ls: 3 }).setDepth(depth + 1);
-  const hint = txt(scene, W - 16, top + 88, '>', 'gold', 1, 1).dep(depth + 1);
-  hint.both().forEach(o => o.setVisible(false));
-  const blink = scene.tweens.add({ targets: hint.both(), alpha: 0.2, duration: 350, yoyo: true, repeat: -1 });
+  const name = vtxt(scene, bx + 160 * bs, top + 47 * bs, opts.name || 'JOKER', { px: 10, color: FONT_COLORS.gold, stroke: null }).setDepth(depth + 1);
+  const t = vtxt(scene, bx + 40 * bs, top + 100 * bs, '', { size: 11, ox: 0, oy: 0, wrap: 600 * bs, align: 'left', stroke: null, ls: 3 }).setDepth(depth + 1);
+  // ▶▶ auto-advance toggle (top-right, left of the sound button)
+  let auto = false, autoEv = null;
+  const autoBtn = scene.add.image(W - 40, 13, 'dl_btn_auto').setDepth(depth + 3).setInteractive({ useHandCursor: true });
+  autoBtn.setScale(24 / autoBtn.width).setAlpha(0.75);
   const zone = scene.add.zone(0, 0, W, H).setOrigin(0).setInteractive().setDepth(depth + 2);
   let i = -1, full = '', shown = 0, typing = false, ev = null, done = false;
-  const showHint = v => hint.both().forEach(o => o.setVisible(v));
+  const queueAuto = () => { if (autoEv) autoEv.remove(); autoEv = auto && !typing ? scene.time.delayedCall(1500, () => { autoEv = null; if (auto && !done) next(); }) : null; };
+  autoBtn.on('pointerdown', (p, lx, ly, e) => {
+    if (e) e.stopPropagation();
+    auto = !auto; Snd.sfx('click');
+    autoBtn.setAlpha(auto ? 1 : 0.75).setTint(auto ? 0xfff3a0 : 0xffffff);
+    queueAuto();
+  });
+  const showBubble = i => {
+    if (bubble) { bubble.destroy(); bubble = null; }
+    const k = FACE_BUBBLE[faceOf(i)];
+    if (!por || !k) return;
+    bubble = scene.add.image(W - 108, frameTop - 70, 'dl_' + k).setDepth(depth - 1);
+    const s = 24 / bubble.width;
+    bubble.setScale(0);
+    scene.tweens.add({ targets: bubble, scale: s, duration: 220, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: bubble, y: bubble.y - 2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: 220 });
+  };
   const cleanup = () => {
-    done = true; if (ev) ev.remove();
-    blink.stop(); g.destroy(); name.kill(); t.destroy(); hint.kill(); zone.destroy();
+    done = true; if (ev) ev.remove(); if (autoEv) autoEv.remove();
+    [box, name, t, zone, autoBtn].forEach(o => o.destroy());
+    if (bubble) bubble.destroy();
     if (por) { scene.tweens.killTweensOf(por); por.destroy(); }
     scene.input.keyboard.off('keydown-SPACE', advance); scene.input.keyboard.off('keydown-ENTER', advance);
   };
   const next = () => {
     i++;
     if (i >= lines.length) { cleanup(); if (onDone) onDone(); return; }
-    full = lines[i]; shown = 0; typing = true; showHint(false); t.setText('');
+    full = lines[i]; shown = 0; typing = true; t.setText('');
     if (opts.onLine) opts.onLine(i);
     if (por) {
       if (scene.textures.exists(faceKey(i))) por.setTexture(faceKey(i));
-      // one short, gentle reaction per line, then the portrait stays still while waiting for a tap
-      // (the old looping 1-px "breathing" bob read as jitter on the low-res canvas)
-      if (i > 0) { scene.tweens.killTweensOf(por); por.setPosition(W - 2, top + 3).setAngle(0).setAlpha(1); }
-      if (/Mẹ kiếp/.test(full) && i > 0) scene.tweens.add({ targets: por, x: { from: W - 4, to: W }, duration: 90, yoyo: true, repeat: 2, onComplete: () => { por.x = W - 2; } });
+      // one short, gentle reaction per line, then the portrait stays still while waiting
+      if (i > 0) { scene.tweens.killTweensOf(por); por.setPosition(PX0, frameTop + 2).setAngle(0).setAlpha(1); }
+      if (/Mẹ kiếp/.test(full) && i > 0) scene.tweens.add({ targets: por, x: { from: PX0 - 2, to: PX0 + 2 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => { por.x = PX0; } });
       else if (/Ha-Ha/i.test(full)) scene.tweens.add({ targets: por, angle: { from: -2, to: 2 }, duration: 220, yoyo: true, repeat: 2, ease: 'Sine.easeInOut', onComplete: () => { por.angle = 0; } });
-      else scene.tweens.add({ targets: por, y: top, duration: 220, yoyo: true, ease: 'Sine.easeOut' });
+      else scene.tweens.add({ targets: por, y: frameTop - 1, duration: 220, yoyo: true, ease: 'Sine.easeOut' });
     }
+    showBubble(i);
     ev = scene.time.addEvent({
       delay: 32, loop: true, callback: () => {
         shown++; t.setText(full.slice(0, shown));
         if (shown % 2 === 0 && full[shown - 1] !== ' ') Snd.sfx('blip');
-        if (shown >= full.length) { typing = false; ev.remove(); showHint(true); }
+        if (shown >= full.length) { typing = false; ev.remove(); queueAuto(); }
       }
     });
   };
   function advance() {
     if (done) return;
-    if (typing) { ev.remove(); t.setText(full); typing = false; showHint(true); } else next();
+    if (typing) { ev.remove(); t.setText(full); typing = false; queueAuto(); } else next();
   }
   zone.on('pointerdown', advance);
   scene.input.keyboard.on('keydown-SPACE', advance);
