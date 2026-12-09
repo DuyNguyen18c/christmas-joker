@@ -3,7 +3,7 @@
 // pixel-style and calm: no screen flashes or shakes.
 const POWER_ICON = { magnet: 'ic_magnet', slow: 'ic_slow', double: 'ic_x2', shield: 'ic_shield', life: 'heart' };
 const ROLL_ICONS = ['ic_magnet', 'ic_slow', 'ic_x2', 'ic_shield', 'heart'];
-const HUD_GIFT = { x: 56, y: 9 };
+const HUD_GIFT = { x: 62, y: 9 };
 
 Object.assign(Game.prototype, {
   fxTextures() {
@@ -117,7 +117,6 @@ Object.assign(Game.prototype, {
     this.cardBoost = false;
     Snd.sfx('pw_' + type);
     if (type === 'shield') { this.addShield(); return; }
-    this.pop(P.name, { size: 16, color: P.color, sw: 4, hold: 700 });
     if (type === 'life') { this.flyHeart(); return; }
     this.endPower();
     const dur = P.dur * (this.powMul || 1) * (boost ? 1.25 : 1);

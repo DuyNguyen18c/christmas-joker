@@ -17,7 +17,7 @@ class Game extends Phaser.Scene {
       nextRow: 280, nextDeco: 0, prevFree: [0, 1, 2], lastGiftLane: -1,
       active: [], pool: {}, sw: null, shownScore: -1, shownGifts: -1, shownM: -1, shownMult: -1,
       combo: 0, mult: 1, maxMult: 1, power: null, stage: 0, near: 0, myst: 0, cleanStart: 0, cleanBest: 0,
-      recordFlag: null, recordWarned: false, newRecord: false, missionTick: 0, popY: 0,
+      recordFlag: null, recordWarned: false, newRecord: false, missionTick: 0, noticeQ: [], noticeOn: null,
       earned: 0, shields: id === 'shadow' ? 1 : 0, hatFree: id === 'snowman', abCount: 0, ab: null,
       jumpT: 0, jumpCd: 0, cardBoost: false,
       // the Scene object is reused between runs: clear references to last run's (destroyed) objects
@@ -101,14 +101,12 @@ class Game extends Phaser.Scene {
     const r = vtxt(this, W / 2, H / 2 + 10, quick ? 'ĐI!' : 'SẴN SÀNG?', { size: 26, color: FONT_COLORS.gold, sw: 5 }).setDepth(120);
     if (!quick) Snd.sfx('tick');
     if (this.trial) {
-      this.pop('CHƠI THỬ ' + this.ch.name.toUpperCase() + '!', { y: 150, size: 14, color: FONT_COLORS.gold, sw: 4, hold: 1600 });
-      this.pop('Không tính quà, kỷ lục, nhiệm vụ', { y: 150, size: 10, color: FONT_COLORS.white, sw: 3, hold: 1600 });
+      this.notice('Chơi thử: không tính quà, kỷ lục', FONT_COLORS.gold);
       this.trialTag = vtxt(this, W / 2, 34, 'CHƠI THỬ', { size: 9, color: FONT_COLORS.gold }).setDepth(101);
     }
     if (id === 'reindeer') this.reindeerHint();
     this.time.delayedCall(quick ? 350 : 1000, () => {
       r.setText('ĐI NÀO!').setColor(FONT_COLORS.green);
-      this.time.delayedCall(500, () => this.speak('start'));
       Snd.sfx('go');
       this.started = true;
       if (this.items.magnet) { this.items.magnet = false; this.time.delayedCall(250, () => this.applyPower('magnet')); }
@@ -133,16 +131,17 @@ class Game extends Phaser.Scene {
     this.hearts = [];
     for (let i = 0; i < 5; i++) this.hearts.push(this.add.image(7 + i * 9, 9, 'heart').setDepth(101));
     this.updateHearts();
-    this.hudGift = this.add.image(56, 9, 'gift0').setDepth(101);
-    this.giftTxt = txt(this, 65, 10, this.endless ? '0' : '0/' + NEED, 'white', 1, 0).dep(101);
+    this.hudGift = this.add.image(HUD_GIFT.x, HUD_GIFT.y, 'gift0').setDepth(101);
+    this.giftTxt = txt(this, HUD_GIFT.x + 9, 10, this.endless ? '0' : '0/' + NEED, 'white', 1, 0).dep(101);
     this.scoreTxt = txt(this, 166, 10, this.endless ? '0 M' : '0', 'gold', 1, 1).dep(101);
     if (this.endless) {
       this.bestTxt = txt(this, 8, 20, 'BEST ' + this.bestM + 'M', 'purple', 1, 0).dep(101);
-      this.comboTxt = txt(this, 104, 10, '', 'gold', 1, 0.5).dep(101);
+      this.comboTxt = txt(this, 116, 10, '', 'gold', 1, 0.5).dep(101);
       if (this.ch.every || this.ch.id === 'reindeer') {
-        g.fillStyle(hex('#3a2458')).fillRect(104, 18, 62, 4);
-        this.abBar = this.add.rectangle(104, 18, 62, 4, hex(PAL.l)).setOrigin(0).setDepth(101).setScale(0, 1);
-        this.abLbl = vtxt(this, 100, 20, this.ch.id === 'reindeer' ? 'NHẢY' : 'CHIÊU', { size: 7, ox: 1, stroke: null, color: FONT_COLORS.green }).setDepth(101);
+        // row 2, right half: label + skill meter (kept clear of the BEST text on the left)
+        g.fillStyle(hex('#3a2458')).fillRect(132, 18, 74, 4);
+        this.abBar = this.add.rectangle(132, 18, 74, 4, hex(PAL.l)).setOrigin(0).setDepth(101).setScale(0, 1);
+        this.abLbl = vtxt(this, 128, 20, this.ch.id === 'reindeer' ? 'NHẢY' : 'CHIÊU', { size: 7, ox: 1, stroke: null, color: FONT_COLORS.green }).setDepth(101);
       }
     } else {
       this.pbX = 8; this.pbW = W - 22;
@@ -197,10 +196,33 @@ class Game extends Phaser.Scene {
     }
   }
 
-  pop(str, o = {}) {
-    const y = (o.y || 150) + this.popY;
-    this.popY += 26; this.time.delayedCall(700, () => { this.popY = Math.max(0, this.popY - 26); });
-    return popText(this, W / 2, y, str, o);
+  // important messages only: one calm line in a fixed band under the HUD (never over the run),
+  // queued one at a time; replace = drop what's showing/queued (live countdowns)
+  // a skill firing: the skill meter blinks instead of a big banner
+  flashSkillBar() {
+    if (!this.abBar) return;
+    this.tweens.killTweensOf(this.abBar);
+    this.abBar.setAlpha(1);
+    this.tweens.add({ targets: [this.abBar, this.abLbl], alpha: 0.25, duration: 110, yoyo: true, repeat: 3, onComplete: () => { this.abBar.setAlpha(1); this.abLbl.setAlpha(1); } });
+  }
+
+  notice(str, color = FONT_COLORS.white, replace = false) {
+    if (replace) { this.noticeQ.length = 0; if (this.noticeOn) { this.noticeOn.destroy(); this.noticeOn = null; } }
+    if (!this.noticeQ.some(q => q[0] === str)) this.noticeQ.push([str, color]);
+    if (!this.noticeOn) this.nextNotice();
+  }
+
+  nextNotice() {
+    const it = this.noticeQ.shift();
+    if (!it) { this.noticeOn = null; return; }
+    const t = vtxt(this, 0, 0, it[0], { size: 10, stroke: null, color: it[1] });
+    const w = Math.min(150, Math.ceil(t.width) + 14);
+    const g = this.add.graphics();
+    g.fillStyle(0x05030a, 0.72).fillRect(-w / 2, -8, w, 16);
+    g.fillStyle(hex(PAL.y), 0.5).fillRect(-w / 2, -8, w, 1).fillRect(-w / 2, 7, w, 1);
+    const c = this.noticeOn = this.add.container(W / 2, 46, [g, t]).setDepth(118).setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 140 });
+    this.tweens.add({ targets: c, alpha: 0, delay: 1250, duration: 260, onComplete: () => { if (this.noticeOn === c) { c.destroy(); this.nextNotice(); } } });
   }
 
   // ---------------------------------------------------- input: one swipe = one lane; reindeer: swipe up = jump
@@ -452,13 +474,13 @@ class Game extends Phaser.Scene {
     if (left > 0 && this.gifts === FEVER_AT) { this.startFever(); return; }
     if (this.gifts === 10 || this.gifts === 20) {
       Snd.sfx('fever');
-      popText(this, W / 2, 150, 'TĂNG TỐC!', { size: 22, color: FONT_COLORS.gold, sw: 5, hold: 700 });
+      this.notice('TĂNG TỐC!', FONT_COLORS.gold);
       softFlash(this, [246, 201, 69], 0.18);
     }
     if (left <= 0) { this.reachGoal(); return; }
     if (this.fever) {
       Snd.sfx('count');
-      popText(this, W / 2, 150, 'CÒN ' + left + '!', { size: 30, color: FONT_COLORS.gold, sw: 5, hold: 450 });
+      this.notice('CÒN ' + left + ' HỘP!', FONT_COLORS.gold, true);
       softFlash(this, [246, 201, 69], 0.12, 260);
     } else this.giftChime();
   }
@@ -483,8 +505,7 @@ class Game extends Phaser.Scene {
     Snd.sfx('fever');
     Snd.startMusic(true);
     softFlash(this, [246, 201, 69], 0.25, 600);
-    popText(this, W / 2, 140, 'CHỈ CÒN 5 HỘP!', { size: 22, color: FONT_COLORS.gold, sw: 5, hold: 1300 });
-    this.time.delayedCall(250, () => popText(this, W / 2, 168, 'CỐ LÊN!!!', { size: 16, color: FONT_COLORS.green, sw: 4, hold: 1100 }));
+    this.notice('CHỈ CÒN 5 HỘP! CỐ LÊN!', FONT_COLORS.gold, true);
     this.setOnFire(true);
     this.pbFill.setFillStyle(hex(PAL.l));
     this.tweens.add({ targets: this.player, scale: 1.25, duration: 160, yoyo: true, repeat: 1 });
@@ -494,8 +515,7 @@ class Game extends Phaser.Scene {
     this.goal = true;
     Snd.sfx('fever');
     softFlash(this, [255, 255, 255], 0.25, 600);
-    popText(this, W / 2, 140, 'ĐỦ ' + NEED + ' QUÀ!', { size: 26, color: FONT_COLORS.green, sw: 5, hold: 1200 });
-    this.time.delayedCall(300, () => popText(this, W / 2, 168, 'VỀ ĐÍCH THÔI!', { size: 16, color: FONT_COLORS.gold, sw: 4, hold: 1200 }));
+    this.notice('ĐỦ ' + NEED + ' QUÀ! VỀ ĐÍCH THÔI!', FONT_COLORS.green, true);
     for (let i = this.active.length - 1; i >= 0; i--) {
       const o = this.active[i];
       if (['deco', 'edge', 'prop', 'mark'].indexOf(o.kind) < 0) { this.puff.explode(8, o.x, o.y); this.sparkle.explode(6, o.x, o.y); this.recycleAt(i); }
@@ -536,14 +556,12 @@ class Game extends Phaser.Scene {
     if (nm > this.mult) {
       this.mult = nm; this.maxMult = Math.max(this.maxMult, nm);
       Snd.sfx('fever');
-      this.pop('COMBO x' + nm + '!', { size: 22, color: nm >= 5 ? FONT_COLORS.red : FONT_COLORS.gold, sw: 5, hold: 700 });
       this.tweens.add({ targets: this.comboTxt.both(), scale: 2, duration: 120, yoyo: true });
       if (nm >= 5) this.setOnFire(true);
     } else this.giftChime();
     let n = this.mult * this.giftMul();
     if (this.luck && Math.random() < this.luck) {
       n *= 2;
-      popText(this, this.player.x, PY - 36, 'MAY MẮN x2', { size: 9, color: FONT_COLORS.gold, hold: 350, depth: 120 });
     }
     n = Math.min(GIFT_CAP, n);                     // one gift never pays more than this
     this.earn(n, this.player.x, PY - 18);
@@ -558,7 +576,6 @@ class Game extends Phaser.Scene {
     this.shields++;
     this.updateShields();
     this.shieldGainFx();
-    this.pop('+1 KHIÊN' + (src ? ' ' + src : '') + '!', { size: 14, color: FONT_COLORS.ice, sw: 4, hold: 700 });
     return true;
   }
 
@@ -568,20 +585,20 @@ class Game extends Phaser.Scene {
     softFlash(this, [123, 224, 143], 0.18);
     this.speak('skill');
     if (s === 'card') {                         // Joker's wild card: a random power, like a mystery box
-      this.pop('LÁ BÀI JOKER!', { size: 18, color: FONT_COLORS.gold, sw: 5, hold: 700 });
       if (this.cl >= 10) {                       // level 10: a second card, an instant shield (or life)
         const extra = this.shields < 2 ? 'shield' : this.lives < 5 ? 'life' : null;
         if (extra) this.applyPower(extra);
       }
+      this.flashSkillBar();
       this.cardBoost = this.cl >= 5;             // level 5+: the drawn power lasts 25% longer
       this.givePower();
       return;
     }
-    if (s === 'shield') { if (!this.addShield()) this.pop('KHIÊN ĐÃ ĐẦY', { size: 11, color: FONT_COLORS.ice, hold: 500 }); return; }
+    if (s === 'shield') { this.flashSkillBar(); this.addShield(); return; }
     const L = this.cl;
     const info = { vacuum: ['HÚT BỤI!', 5 + 0.4 * L], snowball: ['LĂN CẦU TUYẾT!', 3 + 0.3 * L], ghost: ['BÓNG MA!', 5 + 0.3 * L] }[s];
     this.ab = { type: s, t: info[1], dur: info[1] };
-    this.pop(info[0], { size: 20, color: FONT_COLORS.green, sw: 5, hold: 800 });
+    this.flashSkillBar();
     if (s === 'snowball') { this.player.setAlpha(0); this.bigBall.setVisible(true); }
     if (s === 'ghost') { this.player.setAlpha(0.5); this.player.setTint(0xc38bff); this.setOnFire(true); }
   }
@@ -606,7 +623,6 @@ class Game extends Phaser.Scene {
     this.near++;
     Snd.sfx('near');
     const daica = this.ch.id === 'daica';
-    this.pop('SUÝT HẸO!', { y: 190, size: 15, color: FONT_COLORS.ice, sw: 4, hold: 420 });
     this.earn((daica ? 5 + this.cl : 1) * this.mult, this.player.x, PY - 30);
     if (daica && this.near % 3 === 0) this.addShield('TRƯỜNG CON');
   }
@@ -622,7 +638,7 @@ class Game extends Phaser.Scene {
     this.newStage(st % STAGES.length);              // gate + new scenery (GameWorld.js)
     Snd.sfx('fever');
     const extra = st === 1 ? 'Bom Joker xuất hiện!' : st === 2 ? 'Cẩn thận tuyết lăn đổi làn!' : 'Tốc độ tăng!';
-    this.time.delayedCall(350, () => this.pop(extra, { y: 130, size: 11, color: FONT_COLORS.white, sw: 3, hold: 1100 }));
+    this.time.delayedCall(350, () => this.notice(extra));
   }
 
   runStats() {
@@ -682,7 +698,6 @@ class Game extends Phaser.Scene {
       Snd.sfx('shieldbreak');
       this.shieldBreakFx();
       this.shields--; this.updateShields();
-      this.pop('KHIÊN ĐỠ ĐÒN!', { size: 14, color: FONT_COLORS.ice, sw: 4, hold: 600 });
       if (this.ch.id === 'penguin' && this.cl) this.earn(2 * this.cl, this.player.x, PY - 30);
       this.invuln = 0.8;
       return;
@@ -691,7 +706,6 @@ class Game extends Phaser.Scene {
       this.hatFree = false; o.hit = true;
       this.puff.explode(14, o.x, o.y);
       Snd.sfx('shieldbreak');
-      this.pop('RƠI MŨ! May quá...', { size: 13, color: FONT_COLORS.ice, sw: 4, hold: 700 });
       this.invuln = 1;
       return;
     }
@@ -720,11 +734,11 @@ class Game extends Phaser.Scene {
       const m = this.meters();
       this.cleanBest = Math.max(this.cleanBest, m - this.cleanStart); this.cleanStart = m;
       const keep = this.ch.id === 'gold' ? Math.max(1, this.mult - (this.cl >= 6 ? 1 : 2)) : 1;
-      if (this.mult > keep && this.combo >= 5) this.pop(keep > 1 ? 'COMBO TỤT x' + keep : 'MẤT COMBO!', { size: 16, color: FONT_COLORS.red, sw: 4, hold: 700 });
+      if (this.mult > keep && this.combo >= 5) popText(this, 116, 22, keep > 1 ? 'x' + keep : 'mất combo', { size: 8, color: FONT_COLORS.red, hold: 500, depth: 120 });   // small, up in the HUD
       this.mult = keep; this.combo = (keep - 1) * this.comboStep;
       if (this.mult < 5 && !(this.ab && this.ab.type === 'ghost')) this.setOnFire(false);
     }
-    if (this.lives === 1) this.pop('CẨN THẬN! CÒN 1 MẠNG', { size: 13, color: FONT_COLORS.red, sw: 4, hold: 900 });
+    if (this.lives === 1) this.notice('CẨN THẬN! CÒN 1 MẠNG', FONT_COLORS.red);
     if (this.hero && this.lives > 0) { this.player.play('h_wobble'); this.player.chain('h_ride'); }
     if (this.lives <= 0 && this.items.revive) { this.items.revive = false; this.revive(); return; }
     if (this.lives <= 0) this.gameOver();
@@ -736,7 +750,7 @@ class Game extends Phaser.Scene {
     Snd.sfx('heartin');
     softFlash(this, [123, 224, 143], 0.2);
     this.sparkle.explode(24, this.player.x, PY);
-    this.pop('HỒI SINH!', { size: 20, color: FONT_COLORS.green, sw: 5, hold: 900 });
+    this.notice('HỒI SINH!', FONT_COLORS.green);
   }
 
   gameOver() {
@@ -875,7 +889,7 @@ class Game extends Phaser.Scene {
           const bonus = o.perfect ? 30 : 15;
           this.bonusM += bonus;
           Snd.sfx(o.perfect ? 'near' : 'count');
-          this.pop((o.perfect ? 'NHẢY ĐẸP! +' : '+') + bonus + ' m', { y: 175, size: o.perfect ? 15 : 12, color: o.perfect ? FONT_COLORS.gold : FONT_COLORS.green, sw: 4, hold: 450 });
+          popText(this, this.player.x, PY - 30, '+' + bonus + ' m', { size: 9, color: o.perfect ? FONT_COLORS.gold : FONT_COLORS.green, hold: 400, depth: 120 });
         } else {
           const ol = Math.round((o.x - LANES[0]) / 44);
           if (!o.hit && ol === this.prevLane && ol !== this.lane && this.elapsed - this.laneT < nearWin && this.invuln <= 0) this.nearMiss();
@@ -899,7 +913,7 @@ class Game extends Phaser.Scene {
         if (this.bestM >= 100) {
           if (!this.recordWarned && this.bestM >= 150 && m >= this.bestM - 100 && m < this.bestM) {
             this.recordWarned = true;
-            this.pop('Còn 100 m nữa là phá kỷ lục!', { y: 120, size: 13, color: FONT_COLORS.gold, sw: 4, hold: 1300 });
+            this.notice('Còn 100 m nữa là phá kỷ lục!', FONT_COLORS.gold);
           }
           if (!this.recordFlag && !this.newRecord && m >= this.bestM - Math.floor((H + 20 - PY) / 10)) {
             this.recordFlag = this.banner(H + 20, 'KỶ LỤC ' + this.bestM + ' m', PAL.r);
@@ -908,7 +922,7 @@ class Game extends Phaser.Scene {
             this.newRecord = true;
             Snd.sfx('win');
             for (let i = 0; i < 3; i++) this.time.delayedCall(i * 150, () => this.confetti.explode(30, rnd(30, W - 30), PY + 30));
-            this.pop('KỶ LỤC MỚI!', { y: 140, size: 26, color: FONT_COLORS.gold, sw: 5, hold: 1200 });
+            this.notice('KỶ LỤC MỚI!', FONT_COLORS.gold);
           }
         }
         if (this.power) {
