@@ -119,8 +119,7 @@ class Secret extends Phaser.Scene {
   revealed() {
     this.time.delayedCall(260, () => this.sharpPhoto());
     Snd.sfx('reveal');
-    this.cameras.main.flash(350, 255, 255, 255);
-    this.cameras.main.shake(250, 0.01);
+    softFlash(this, [255, 255, 255], 0.35, 700);
     fireworks(this, 2);
     this.tweens.add({ targets: this.nameTxt, y: '-=3', duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 

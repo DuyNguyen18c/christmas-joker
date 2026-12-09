@@ -412,13 +412,13 @@ class Game extends Phaser.Scene {
     if (this.gifts === 10 || this.gifts === 20) {
       Snd.sfx('fever');
       popText(this, W / 2, 150, 'TĂNG TỐC!', { size: 22, color: FONT_COLORS.gold, sw: 5, hold: 700 });
-      this.cameras.main.flash(120, 246, 201, 69);
+      softFlash(this, [246, 201, 69], 0.18);
     }
     if (left <= 0) { this.reachGoal(); return; }
     if (this.fever) {
       Snd.sfx('count');
       popText(this, W / 2, 150, 'CÒN ' + left + '!', { size: 30, color: FONT_COLORS.gold, sw: 5, hold: 450 });
-      this.cameras.main.flash(90, 246, 201, 69);
+      softFlash(this, [246, 201, 69], 0.12, 260);
     } else {
       Snd.sfx('gift');
       const p = txt(this, this.player.x, PY - 18, '+1', 'gold').dep(110);
@@ -431,7 +431,7 @@ class Game extends Phaser.Scene {
       this.glow = this.add.graphics().setDepth(95);
       this.glow.fillStyle(hex(PAL.y), 1)
         .fillRect(0, 26, 3, H - 26).fillRect(W - 3, 26, 3, H - 26).fillRect(0, H - 3, W, 3).fillRect(0, 26, W, 2);
-      this.tweens.add({ targets: this.glow, alpha: 0.25, duration: 300, yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: this.glow, alpha: 0.5, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.feverTrail = this.add.particles(0, 0, 'conf', {
         frame: ['c0', 'c1', 'c2', 'c3'], speedY: { min: -120, max: -50 }, speedX: { min: -45, max: 45 },
         lifespan: 520, frequency: 22, scale: { start: 1.6, end: 0 }
@@ -445,7 +445,7 @@ class Game extends Phaser.Scene {
     this.fever = true;
     Snd.sfx('fever');
     Snd.startMusic(true);
-    this.cameras.main.flash(300, 246, 201, 69);
+    softFlash(this, [246, 201, 69], 0.25, 600);
     popText(this, W / 2, 140, 'CHỈ CÒN 5 HỘP!', { size: 22, color: FONT_COLORS.gold, sw: 5, hold: 1300 });
     this.time.delayedCall(250, () => popText(this, W / 2, 168, 'CỐ LÊN!!!', { size: 16, color: FONT_COLORS.green, sw: 4, hold: 1100 }));
     this.setOnFire(true);
@@ -456,7 +456,7 @@ class Game extends Phaser.Scene {
   reachGoal() {
     this.goal = true;
     Snd.sfx('fever');
-    this.cameras.main.flash(250, 255, 255, 255);
+    softFlash(this, [255, 255, 255], 0.25, 600);
     popText(this, W / 2, 140, 'ĐỦ ' + NEED + ' QUÀ!', { size: 26, color: FONT_COLORS.green, sw: 5, hold: 1200 });
     this.time.delayedCall(300, () => popText(this, W / 2, 168, 'VỀ ĐÍCH THÔI!', { size: 16, color: FONT_COLORS.gold, sw: 4, hold: 1200 }));
     for (let i = this.active.length - 1; i >= 0; i--) {
@@ -518,7 +518,7 @@ class Game extends Phaser.Scene {
   useSkill() {
     const s = this.ch.skill;
     Snd.sfx('skill');
-    this.cameras.main.flash(180, 123, 224, 143);
+    softFlash(this, [123, 224, 143], 0.18);
     if (s === 'shield') { if (!this.addShield()) this.pop('KHIÊN ĐÃ ĐẦY', { size: 11, color: FONT_COLORS.ice, hold: 500 }); return; }
     const info = { vacuum: ['HÚT BỤI!', 5], snowball: ['LĂN CẦU TUYẾT!', 3], ghost: ['BÓNG MA!', 5] }[s];
     this.ab = { type: s, t: info[1], dur: info[1] };
@@ -541,7 +541,7 @@ class Game extends Phaser.Scene {
     if (this.lives < 5) opts.push('life');
     const type = pick(opts), P = POWERS[type];
     Snd.sfx('power');
-    this.cameras.main.flash(200, 246, 201, 69);
+    softFlash(this, [246, 201, 69], 0.18);
     if (type === 'shield') { this.addShield(); return; }
     this.pop(P.name, { size: 18, color: P.color, sw: 4, hold: 900 });
     if (type === 'life') { this.lives++; this.updateHearts(); this.tweens.add({ targets: this.hearts[this.lives - 1], scale: 2, duration: 150, yoyo: true }); return; }
@@ -570,7 +570,6 @@ class Game extends Phaser.Scene {
     o.hit = true; o.setVisible(false);
     this.puff.explode(16, o.x, o.y); this.blast.explode(10, o.x, o.y);
     Snd.sfx('smash');
-    this.cameras.main.shake(80, 0.006);
     this.earn(1, o.x, o.y - 10);
   }
 
@@ -623,7 +622,6 @@ class Game extends Phaser.Scene {
       o.hit = true; o.setVisible(false);
       this.puff.explode(16, o.x, o.y); this.sparkle.explode(12, o.x, o.y);
       Snd.sfx('shieldbreak');
-      this.cameras.main.shake(100, 0.006);
       this.shields--; this.updateShields();
       this.pop('KHIÊN ĐỠ ĐÒN!', { size: 14, color: FONT_COLORS.ice, sw: 4, hold: 600 });
       this.invuln = 0.8;
@@ -633,7 +631,6 @@ class Game extends Phaser.Scene {
       this.hatFree = false; o.hit = true;
       this.puff.explode(14, o.x, o.y);
       Snd.sfx('shieldbreak');
-      this.cameras.main.shake(100, 0.006);
       this.pop('RƠI MŨ! May quá...', { size: 13, color: FONT_COLORS.ice, sw: 4, hold: 700 });
       this.invuln = 1;
       return;
@@ -642,8 +639,7 @@ class Game extends Phaser.Scene {
     this.lives--;
     this.invuln = 1.5;
     this.speedMul = 0.55;
-    this.cameras.main.shake(180, 0.012);
-    this.cameras.main.flash(120, 255, 60, 80);
+    softFlash(this, [255, 60, 80], 0.2, 420);   // soft red tint instead of shake + flash
     if (o.kind === 'bomb') {
       Snd.sfx('boom');
       this.blast.explode(28, o.x, o.y);
@@ -687,7 +683,7 @@ class Game extends Phaser.Scene {
       this.tweens.add({ targets: this.player, y: this.baseY + 14, duration: 700, ease: 'Quad.easeOut' });
     } else {
       this.player.anims.stop();
-      this.tweens.add({ targets: this.player, angle: 720, y: PY + 20, duration: 900, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: this.player, angle: 270, y: PY + 16, duration: 900, ease: 'Sine.easeOut' });
     }
     if (this.endless) {
       this.checkMissions();
@@ -871,7 +867,7 @@ class Game extends Phaser.Scene {
     if (this.invuln > 0) {
       this.invuln -= dt;
       const base = this.ab && this.ab.type === 'ghost' ? 0.5 : (this.ab && this.ab.type === 'snowball' ? 0 : 1);
-      this.player.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 14) % 2 ? 0.3 * (base || 1) : base);
+      this.player.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 5) % 2 ? 0.55 * (base || 1) : base);   // slow, mild blink
     }
 
     this.updateHud();

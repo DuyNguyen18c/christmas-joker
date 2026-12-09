@@ -7,7 +7,6 @@ class Over extends Phaser.Scene {
     snowfall(this, 2);
     txt(this, W / 2, 62, 'GAME', 'red', 4).dep(10);
     txt(this, W / 2, 98, 'OVER', 'red', 4).dep(10);
-    this.cameras.main.shake(250, 0.01);
 
     // Joker knocked flat on a little snow drift
     const drift = this.add.graphics().setDepth(5);

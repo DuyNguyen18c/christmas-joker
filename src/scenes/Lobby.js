@@ -103,7 +103,7 @@ class Lobby extends Phaser.Scene {
     }
     if (Prog.buy(ch.id)) {
       Snd.sfx('buy');
-      this.cameras.main.flash(250, 246, 201, 69);
+      softFlash(this, [246, 201, 69], 0.22);
       popText(this, W / 2, 248, 'ĐÃ MỞ ' + ch.name.toUpperCase() + '!', { size: 14, color: FONT_COLORS.green, sw: 4, hold: 900 });
       Prog.setChar(ch.id);
       this.view(this.cur);

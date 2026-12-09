@@ -34,7 +34,7 @@ class EndOver extends Phaser.Scene {
     const retry = () => this.scene.start('Game', { endless: true, quick: true });
 
     const title = vtxt(this, W / 2, 20, 'TOI ĐỜI!', { size: 18, color: FONT_COLORS.red, sw: 5 });
-    this.tweens.add({ targets: title, angle: { from: -4, to: 4 }, duration: 120, yoyo: true, repeat: 3 });
+    this.tweens.add({ targets: title, angle: { from: -3, to: 3 }, duration: 260, yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => title.setAngle(0) });
     const big = txt(this, W / 2, 60, d.m + ' M', 'white', 4).dep(10);
     big.setScale(1); if (big.sh) big.sh.setScale(1);
     this.tweens.add({ targets: big.both(), scale: 4, duration: 350, ease: 'Back.easeOut' });

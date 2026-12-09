@@ -100,3 +100,11 @@ function fadeTo(scene, key, data, ms = 350) {
   scene.cameras.main.once('camerafadeoutcomplete', () => scene.scene.start(key, data));
 }
 function fadeIn(scene, ms = 450) { scene._leaving = false; scene.cameras.main.fadeIn(ms, 26, 15, 46); }
+
+// Gentle replacement for camera flash/shake: a thin coloured veil that fades out.
+// (Full-screen white/red flashes and screen shakes were hard on the eyes on a phone.)
+function softFlash(scene, rgb, alpha = 0.22, ms = 380) {
+  const c = Phaser.Display.Color.GetColor(rgb[0], rgb[1], rgb[2]);
+  const r = scene.add.rectangle(0, 0, W, H, c, alpha).setOrigin(0).setDepth(900);
+  scene.tweens.add({ targets: r, alpha: 0, duration: ms, ease: 'Sine.easeOut', onComplete: () => r.destroy() });
+}
