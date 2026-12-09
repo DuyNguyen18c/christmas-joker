@@ -19,7 +19,7 @@ class Game extends Phaser.Scene {
       combo: 0, mult: 1, maxMult: 1, power: null, stage: 0, near: 0, myst: 0, cleanStart: 0, cleanBest: 0,
       recordFlag: null, recordWarned: false, newRecord: false, missionTick: 0, popY: 0,
       earned: 0, shields: id === 'shadow' ? 1 : 0, hatFree: id === 'snowman', abCount: 0, ab: null,
-      jumpT: 0, jumpCd: 0, cardBoost: false,
+      jumpT: 0, jumpCd: 0, cardBoost: false, bubble: null,
       // the Scene object is reused between runs: clear references to last run's (destroyed) objects
       glow: null, feverTrail: null, curTint: 0xffffff, laneTween: null, tiltTween: null,
       abBar: null, abLbl: null, comboTxt: null, pbFill: null, pbMark: null, hudGift: null, pslot: null
@@ -108,6 +108,7 @@ class Game extends Phaser.Scene {
     if (id === 'reindeer') this.reindeerHint();
     this.time.delayedCall(quick ? 350 : 1000, () => {
       r.setText('ĐI NÀO!').setColor(FONT_COLORS.green);
+      this.time.delayedCall(500, () => this.speak('start'));
       Snd.sfx('go');
       this.started = true;
       if (this.items.magnet) { this.items.magnet = false; this.time.delayedCall(250, () => this.applyPower('magnet')); }
@@ -262,11 +263,29 @@ class Game extends Phaser.Scene {
     }
   }
 
+  // the character says a short line in a pixel speech bubble over its head, with its 8-bit voice
+  speak(kind) {
+    const v = VOICES[this.ch.id], line = v && v[kind];
+    if (!line || this.over && kind !== 'hit') return;
+    if (this.bubble) this.bubble.destroy();
+    const t = vtxt(this, 0, 0, line, { size: 8, stroke: null, color: '#1a0f2e' });
+    const w = Math.ceil(t.width) + 8, h = 13;
+    const g = this.add.graphics();
+    g.fillStyle(hex(PAL.k)).fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2).fillRect(-3, h / 2, 5, 3);
+    g.fillStyle(0xffffff).fillRect(-w / 2, -h / 2, w, h).fillRect(-2, h / 2, 3, 2);
+    const c = this.bubble = this.add.container(clamp(this.player.x, w / 2 + 4, W - w / 2 - 4), PY - 30, [g, t]).setDepth(112).setScale(0);
+    c.hw = w / 2 + 4;
+    this.tweens.add({ targets: c, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 1300, duration: 250, onComplete: () => { c.destroy(); if (this.bubble === c) this.bubble = null; } });
+    Snd.say(v, line);
+  }
+
   jump() {
     if (this.ch.id !== 'reindeer' || this.over || this.paused || !this.started) return;
     if (this.jumpCd > 0 || this.jumpT > 0) { Snd.sfx('bump'); return; }
     this.jumpT = 0.7; this.jumpCd = 4 - 0.25 * this.cl;
     Snd.sfx('jump');
+    this.speak('skill');
     // obstacles about to hit right now -> a perfect jump
     this.active.forEach(o => {
       if (['deco', 'edge', 'prop', 'mark', 'gift', 'mystery'].indexOf(o.kind) < 0 && !o.hit &&
@@ -558,6 +577,7 @@ class Game extends Phaser.Scene {
     const s = this.ch.skill;
     Snd.sfx({ vacuum: 'sk_vacuum', snowball: 'sk_snowball', ghost: 'sk_ghost', shield: 'pw_shield', card: 'roll' }[s] || 'skill');
     softFlash(this, [123, 224, 143], 0.18);
+    this.speak('skill');
     if (s === 'card') {                         // Joker's wild card: a random power, like a mystery box
       this.pop('LÁ BÀI JOKER!', { size: 18, color: FONT_COLORS.gold, sw: 5, hold: 700 });
       if (this.cl >= 10) {                       // level 10: a second card, an instant shield (or life)
@@ -689,6 +709,7 @@ class Game extends Phaser.Scene {
     o.hit = true;
     this.streak = 0;
     this.lives--;
+    this.speak('hit');
     this.invuln = 1.5;
     this.speedMul = 0.55;
     softFlash(this, [255, 60, 80], 0.2, 420);   // soft red tint instead of shake + flash
@@ -928,6 +949,7 @@ class Game extends Phaser.Scene {
     }
 
     // reindeer: antlers turn grey while the jump recharges, gold when it's ready (layer copies the rider)
+    if (this.bubble && this.bubble.active) this.bubble.x = clamp(this.player.x, this.bubble.hw, W - this.bubble.hw);   // speech follows the rider
     if (this.antlers) {
       const p = this.player, f = p.texture.key.indexOf('joker1') === 0 ? '1' : '0';
       this.antlers.setTexture('rd_' + (this.jumpCd > 0 ? 'x' : 'y') + f)

@@ -3,7 +3,7 @@
 const VERSION = '__V__';
 const CACHE = 'christmas-joker-' + VERSION;
 const FILES = ['./', 'index.html', 'css/style.css', 'lib/phaser.min.js', 'js/game.min.js',
-  'assets/atlas.png', 'assets/atlas.json', 'assets/menu.png', 'assets/menu.json', 'assets/reveal.jpg',
+  'assets/atlas.png', 'assets/atlas.json', 'assets/reveal.jpg',
   'assets/fonts/tiny5-latin-400-normal.woff2', 'assets/fonts/tiny5-latin-ext-400-normal.woff2', 'assets/fonts/tiny5-vietnamese-400-normal.woff2']
   .map(f => f.endsWith('/') || f.endsWith('.html') ? f : f + '?v=' + VERSION);
 

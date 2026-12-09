@@ -14,7 +14,7 @@
   window.CJ_VERSION = '__V__';
   // Start downloading the sprite atlas right away, in parallel with the engine script,
   // so it is already in the browser cache when the game asks for it.
-  (function (v) { ['atlas', 'menu'].forEach(function (a) { new Image().src = 'assets/' + a + '.png?v=' + v; fetch('assets/' + a + '.json?v=' + v).catch(function () {}); }); })(window.CJ_VERSION);
+  (function (v) { ['atlas'].forEach(function (a) { new Image().src = 'assets/' + a + '.png?v=' + v; fetch('assets/' + a + '.json?v=' + v).catch(function () {}); }); })(window.CJ_VERSION);
 </script>
 <script defer src="lib/phaser.min.js?v=__V__"></script>
 <script defer src="js/game.min.js?v=__V__"></script>

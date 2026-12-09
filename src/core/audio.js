@@ -1,5 +1,7 @@
 // ---------------------------------------------------------------- audio (WebAudio synth, no files)
 const NOTE = { C3: 131, D3: 147, E3: 165, F3: 175, G2: 98, G3: 196, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784 };
+const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+const noteF = n => 440 * Math.pow(2, (SEMI[n.slice(0, -1)] + 12 * (+n.slice(-1) + 1) - 69) / 12);
 const Snd = {
   ctx: null, master: null, noise: null, timer: null, song: null,
   muted: store.get('cj_muted', '0') === '1',
@@ -26,12 +28,39 @@ const Snd = {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + Math.max(0, at);
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (type === 'pulse12' || type === 'pulse25') o.setPeriodicWave(this.pulse(type === 'pulse12' ? 0.125 : 0.25));
+    else o.type = type;
+    o.frequency.setValueAtTime(f, t);
     if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  },
+  // narrow pulse waves (the classic thin 8-bit lead), built once from a Fourier series
+  pulse(duty) {
+    this.waves = this.waves || {};
+    if (!this.waves[duty]) {
+      const N = 32, re = new Float32Array(N), im = new Float32Array(N);
+      for (let n = 1; n < N; n++) re[n] = 2 / (n * Math.PI) * Math.sin(n * Math.PI * duty);
+      this.waves[duty] = this.ctx.createPeriodicWave(re, im);
+    }
+    return this.waves[duty];
+  },
+  // character voice: one 8-bit blip per syllable, plus a signature flourish
+  say(v, text) {
+    if (!this.ctx || this.muted || !v) return;
+    const syl = Math.min(10, Math.max(1, text.split(/[\s-]+/).filter(Boolean).length));
+    for (let i = 0; i < syl; i++) {
+      const f = v.f * (1 + (Math.sin(i * 2.3 + v.f) * v.jit));
+      this.tone(f, 0.06, v.w, v.vol || 0.06, i * 0.075, f * (v.glide || 1));
+    }
+    const end = syl * 0.075;
+    if (v.fx === 'laugh') [0, 1, 2].forEach(i => this.tone(900 - i * 120, 0.07, 'square', 0.05, end + i * 0.09, 700 - i * 120));
+    if (v.fx === 'hoho') [0, 1, 2].forEach(i => this.tone(150, 0.12, 'triangle', 0.14, end + i * 0.16, 120));
+    if (v.fx === 'growl') { this.tone(90, 0.35, 'sawtooth', 0.08, end, 55); this.hiss(0.3, 0.06, end, 400); }
+    if (v.fx === 'quack') [0, 1].forEach(i => this.tone(620, 0.06, 'pulse25', 0.06, end + i * 0.1, 420));
+    if (v.fx === 'bells') [0, 1, 2].forEach(i => this.tone([1568, 1319, 1760][i], 0.12, 'triangle', 0.05, end + i * 0.07));
   },
   hiss(dur, vol = 0.2, at = 0, freq = 1500, type = 'lowpass') {
     if (!this.ctx) return;
@@ -92,28 +121,43 @@ const Snd = {
     this.muted = m; store.set('cj_muted', m ? '1' : '0');
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02);
   },
-  buildSong() {
-    // "Jingle Bells" chorus (public domain, 1857) as a chiptune loop
-    const mel = 'E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,' +
-      'F5 1,F5 1,F5 1.5,F5 .5,F5 1,E5 1,E5 1,E5 .5,E5 .5,E5 1,D5 1,D5 1,E5 1,D5 2,G5 2,' +
-      'E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,' +
-      'F5 1,F5 1,F5 1.5,F5 .5,F5 1,E5 1,E5 1,E5 .5,E5 .5,G5 1,G5 1,F5 1,D5 1,C5 4';
+  // "Đêm tuyết êm" (original): calm and drum-less while riding, a faster version with drums
+  // and a bouncing bass while on fire; both share the melody so switching keeps the place in the tune
+  buildSong(fast) {
+    const seq = str => str.trim().split(/\s+/).map(x => { const [n, d] = x.split(':'); return [n, +d]; });
+    const mel = seq('E5:2 G5:1 E5:1 C5:2 E5:2 F5:1.5 E5:.5 D5:1 C5:1 D5:3 r:1 ' +
+      'E5:2 G5:1 C6:1 B5:2 G5:2 A5:1.5 G5:.5 F5:1 E5:1 D5:3 r:1 ' +
+      'C6:2 B5:1 A5:1 A5:2 F5:2 G5:1.5 E5:.5 C5:1 E5:1 D5:3 r:1 ' +
+      'F5:1 A5:1 C6:1 A5:1 G5:1 B5:1 D6:1 B5:1 C6:4 r:4');
+    const chords = ['C', 'Am', 'F', 'G', 'C', 'Em', 'F', 'G', 'Am', 'F', 'C', 'G', 'F', 'G', 'C', 'C'];
+    const TRI = { C: ['C5', 'E5', 'G5'], Am: ['A4', 'C5', 'E5'], F: ['F4', 'A4', 'C5'], G: ['G4', 'B4', 'D5'], Em: ['E4', 'G4', 'B4'] };
     const ev = []; let t = 0;
-    mel.split(',').forEach(x => { const [n, d] = x.split(' '); const dd = parseFloat(d); ev.push({ t, f: NOTE[n], d: dd, w: 'square', v: 0.045 }); t += dd; });
-    const bass = ['C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'D3', 'G2', 'C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G2', 'C3'];
-    bass.forEach((n, bar) => {
-      ev.push({ t: bar * 4, f: NOTE[n], d: 1.5, w: 'triangle', v: 0.09 });
-      ev.push({ t: bar * 4 + 2, f: NOTE[n] * 1.5, d: 1.5, w: 'triangle', v: 0.07 });
+    mel.forEach(([n, d]) => { if (n !== 'r') ev.push({ t, f: noteF(n), d, w: fast ? 'pulse25' : 'square', v: fast ? 0.045 : 0.035 }); t += d; });
+    chords.forEach((c, bar) => {
+      const o = bar * 4, [x, y, z] = TRI[c], root = c[0];
+      [x, y, z, y, x, y, z, y].forEach((n, i) => ev.push({ t: o + i * 0.5, f: noteF(n), d: 0.45, w: 'pulse12', v: 0.012 }));
+      if (fast) for (let i = 0; i < 8; i++) ev.push({ t: o + i * 0.5, f: noteF(root + (i % 2 ? '3' : '2')), d: 0.45, w: 'triangle', v: 0.09 });
+      else { ev.push({ t: o, f: noteF(root + '2'), d: 2, w: 'triangle', v: 0.09 }); ev.push({ t: o + 2, f: noteF(root + '3'), d: 2, w: 'triangle', v: 0.07 }); }
+      if (fast) {
+        [0, 2, 2.5].forEach(k => ev.push({ t: o + k, k: 'kick' }));
+        [1, 3].forEach(k => ev.push({ t: o + k, k: 'snare' }));
+        for (let i = 0; i < 8; i++) ev.push({ t: o + i * 0.5, k: 'hat', v: 0.04 });
+      }
     });
     ev.sort((a, b) => a.t - b.t);
-    this.song = { events: ev, len: t, beat: 60 / 168 };
+    return { events: ev, len: 64, beat: 60 / (fast ? 150 : 96) };
   },
   startMusic(fast) {
+    if (!this.ctx) { this.stopMusic(); return; }
+    // keep the place in the tune when switching between calm and fast
+    let pos = 0;
+    if (this.timer && this.song) pos = (((this.ctx.currentTime - this.loopStart) / this.song.beat) % this.song.len + this.song.len) % this.song.len;
     this.stopMusic();
-    if (!this.ctx) return;
-    if (!this.song) this.buildSong();
-    this.song.beat = 60 / (fast ? 210 : 160);
-    this.mi = 0; this.loopStart = this.ctx.currentTime + 0.1;
+    this.songs = this.songs || { calm: this.buildSong(false), fast: this.buildSong(true) };
+    this.song = fast ? this.songs.fast : this.songs.calm;
+    this.loopStart = this.ctx.currentTime + 0.1 - pos * this.song.beat;
+    this.mi = this.song.events.findIndex(e => e.t >= pos);
+    if (this.mi < 0) this.mi = 0;
     this.timer = setInterval(() => this.sched(), 60);
     this.sched();
   },
@@ -127,8 +171,8 @@ const Snd = {
       if (t > ahead) break;
       if (t >= ctx.currentTime - 0.05) {
         const at = t - ctx.currentTime;
-        if (e.k === 'kick') { this.tone(150, 0.14, 'sine', 0.38, at, 42); this.hiss(0.02, 0.08, at, 3000); }
-        else if (e.k === 'snare') { this.hiss(0.13, 0.16, at, 2200, 'bandpass'); this.tone(190, 0.07, 'triangle', 0.08, at); }
+        if (e.k === 'kick') { this.tone(150, 0.14, 'sine', 0.22, at, 42); this.hiss(0.02, 0.05, at, 3000); }
+        else if (e.k === 'snare') { this.hiss(0.12, 0.1, at, 2200, 'bandpass'); this.tone(190, 0.07, 'triangle', 0.05, at); }
         else if (e.k === 'hat') this.hiss(0.035, e.v, at, 7500, 'highpass');
         else this.tone(e.f, e.d * s.beat * 0.9, e.w, e.v, at);
       }
