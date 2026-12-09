@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a0f2e">
+<title>Christmas Joker: Snowboard Mayhem</title>
+<meta name="claude:search" content="A portrait pixel-art arcade game where a Christmas Joker snowboards down a snowy mountain. Swipe or use arrow keys to switch between three lanes, dodge pine trees, snowmen, ice rocks and bombs, and collect gift boxes. Reach the finish with five gifts to unlock a secret reveal. Endless-runner style, 16-bit retro look in purple, green, red and gold.">
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #1a0f2e; overflow: hidden;
+    touch-action: none; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  #game { position: fixed; inset: 0; }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    -ms-interpolation-mode: nearest-neighbor;
+  }
+  #loading {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #f6c945; font: bold 14px monospace; letter-spacing: 2px;
+  }
+</style>
+</head>
+<body>
+<div id="loading">LOADING...</div>
+<div id="game"></div>
+<script src="phaser.min.js"></script>
+<script src="game.js?v=20261209-1420"></script>
+</body>
+</html>
