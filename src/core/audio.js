@@ -47,21 +47,6 @@ const Snd = {
     }
     return this.waves[duty];
   },
-  // character voice: one 8-bit blip per syllable, plus a signature flourish
-  say(v, text) {
-    if (!this.ctx || this.muted || !v) return;
-    const syl = Math.min(10, Math.max(1, text.split(/[\s-]+/).filter(Boolean).length));
-    for (let i = 0; i < syl; i++) {
-      const f = v.f * (1 + (Math.sin(i * 2.3 + v.f) * v.jit));
-      this.tone(f, 0.06, v.w, v.vol || 0.06, i * 0.075, f * (v.glide || 1));
-    }
-    const end = syl * 0.075;
-    if (v.fx === 'laugh') [0, 1, 2].forEach(i => this.tone(900 - i * 120, 0.07, 'square', 0.05, end + i * 0.09, 700 - i * 120));
-    if (v.fx === 'hoho') [0, 1, 2].forEach(i => this.tone(150, 0.12, 'triangle', 0.14, end + i * 0.16, 120));
-    if (v.fx === 'growl') { this.tone(90, 0.35, 'sawtooth', 0.08, end, 55); this.hiss(0.3, 0.06, end, 400); }
-    if (v.fx === 'quack') [0, 1].forEach(i => this.tone(620, 0.06, 'pulse25', 0.06, end + i * 0.1, 420));
-    if (v.fx === 'bells') [0, 1, 2].forEach(i => this.tone([1568, 1319, 1760][i], 0.12, 'triangle', 0.05, end + i * 0.07));
-  },
   hiss(dur, vol = 0.2, at = 0, freq = 1500, type = 'lowpass') {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + Math.max(0, at);
@@ -115,6 +100,25 @@ const Snd = {
       case 'unroll': this.hiss(0.9, 0.12, 0, 900, 'bandpass'); this.tone(300, 0.6, 'triangle', 0.06, 0, 600); break;
       case 'pop': this.tone(900, 0.15, 'square', 0.1, 0, 250); break;
       case 'angry': this.tone(140, 0.25, 'sawtooth', 0.08, 0, 90); break;
+      // ---- character signature sounds
+      case 'v_laugh': [0, 1, 2, 3].forEach(i => this.tone(980 - i * 90, 0.08, 'square', 0.06, i * 0.11, 760 - i * 90)); break;
+      case 'v_wah': this.tone(520, 0.35, 'square', 0.07, 0, 200); break;
+      case 'v_bells': [1568, 1319, 1760, 1568].forEach((f, i) => { this.tone(f, 0.18, 'triangle', 0.06, i * 0.07); this.tone(f * 2, 0.1, 'sine', 0.02, i * 0.07); }); break;
+      case 'v_squeak': this.tone(1400, 0.12, 'square', 0.06, 0, 1900); break;
+      case 'v_quack': [0, 0.13].forEach(t => { this.tone(640, 0.09, 'pulse25', 0.08, t, 380); this.hiss(0.06, 0.04, t, 900, 'bandpass'); }); break;
+      case 'v_growl': this.tone(95, 0.5, 'sawtooth', 0.09, 0, 70); this.tone(97, 0.5, 'square', 0.04, 0.02, 72); this.hiss(0.45, 0.05, 0, 300); break;
+      case 'v_roar': this.tone(160, 0.55, 'sawtooth', 0.1, 0, 55); this.hiss(0.5, 0.09, 0, 600); break;
+      case 'v_hoho': [0, 0.2, 0.4].forEach(t => this.tone(160, 0.15, 'triangle', 0.16, t, 125)); break;
+      case 'v_puff': this.hiss(0.25, 0.12, 0, 1200); this.tone(300, 0.15, 'sine', 0.06, 0, 180); break;
+      case 'v_rumble': this.tone(70, 0.6, 'triangle', 0.14, 0, 50); this.hiss(0.6, 0.08, 0, 250); break;
+      case 'v_whistle': this.tone(1300, 0.14, 'sine', 0.07, 0, 2000); this.tone(1300, 0.3, 'sine', 0.07, 0.18, 900); break;
+      case 'v_grunt': this.tone(130, 0.14, 'square', 0.08, 0, 90); break;
+      case 'v_sleigh': for (let i = 0; i < 6; i++) this.hiss(0.05, 0.08, i * 0.07, 8000, 'highpass'); [2093, 2349].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.04, 0.1 + i * 0.12)); break;
+      case 'v_boing': this.tone(220, 0.3, 'square', 0.06, 0, 880); break;
+      case 'v_bleat': [0, 0.06, 0.12].forEach((t, i) => this.tone(520 + (i % 2) * 40, 0.06, 'pulse25', 0.06, t)); break;
+      case 'v_giggle': [0, 1, 2, 3, 4].forEach(i => this.tone(1200 + (i % 2) * 300, 0.05, 'pulse12', 0.05, i * 0.07)); break;
+      case 'v_crack': this.hiss(0.08, 0.14, 0, 2500, 'bandpass'); this.hiss(0.06, 0.1, 0.09, 1800, 'bandpass'); break;
+      case 'v_chains': for (let i = 0; i < 5; i++) { this.hiss(0.04, 0.1, i * 0.08, 5000, 'bandpass'); this.tone(1800 + i * 150, 0.04, 'square', 0.025, i * 0.08); } this.tone(110, 0.4, 'sawtooth', 0.06, 0.4, 70); break;
     }
   },
   setMuted(m) {

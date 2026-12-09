@@ -141,19 +141,19 @@ const ITEMS = [
   { id: 'revive', name: 'Hồi sinh', icon: 'heart', price: 120, desc: 'Hết mạng thì sống lại 1 lần' }
 ];
 const ITEM_MAX = 3;
-// each character's 8-bit "voice" (blip pitch / wave / flourish) and what they say
-// when the run starts, when they use their skill (Tuần lộc: when jumping) and when they crash
+// each character's signature sounds (no words): when the run starts, when the skill fires
+// (Tuần lộc: when jumping) and when it crashes — names are Snd.sfx recipes (audio.js)
 const VOICES = {
-  joker:    { f: 560, w: 'square', jit: 0.25, fx: 'laugh', start: 'Đi thôi nào, ha-ha!', skill: 'Rút bài nào!', hit: 'Ối giời ơi!' },
-  elf:      { f: 940, w: 'pulse12', jit: 0.3, fx: 'bells', start: 'Tí tách tí tách!', skill: 'Hút sạch luôn!', hit: 'Á á!' },
-  penguin:  { f: 720, w: 'pulse25', jit: 0.35, fx: 'quack', start: 'Quác! Trượt thôi!', skill: 'Khiên đây!', hit: 'Quác quác!' },
-  bear:     { f: 170, w: 'triangle', jit: 0.15, vol: 0.12, start: 'Grừ... đi nào.', hit: 'Grừừ!' },
-  santa:    { f: 210, w: 'triangle', jit: 0.2, vol: 0.12, fx: 'hoho', start: 'Hô hô hô!', hit: 'Ối dào!' },
-  snowman:  { f: 430, w: 'sine', jit: 0.2, vol: 0.1, start: 'Lạnh quá đã!', skill: 'Lăn nào!', hit: 'Mũ của tôi!' },
-  daica:    { f: 300, w: 'sawtooth', jit: 0.12, vol: 0.05, start: 'Tránh đường cho Trường Con!', hit: 'Hừ!' },
-  reindeer: { f: 640, w: 'square', jit: 0.2, glide: 1.3, start: 'Lên đường!', skill: 'Hây!', hit: 'Ui da!' },
-  gold:     { f: 800, w: 'pulse25', jit: 0.3, start: 'Bắt được ta không?', hit: 'Mẻ mất rồi!' },
-  shadow:   { f: 115, w: 'sawtooth', jit: 0.1, vol: 0.06, glide: 0.8, fx: 'growl', start: 'Ngoan chưa hả?', skill: 'Bóng tối!', hit: 'Gàooo!' }
+  joker:    { start: 'v_laugh',  skill: 'v_laugh',   hit: 'v_wah' },
+  elf:      { start: 'v_bells',  skill: 'v_bells',   hit: 'v_squeak' },
+  penguin:  { start: 'v_quack',  skill: 'v_quack',   hit: 'v_quack' },
+  bear:     { start: 'v_growl',                      hit: 'v_roar' },
+  santa:    { start: 'v_hoho',                       hit: 'v_hoho' },
+  snowman:  { start: 'v_puff',   skill: 'v_rumble',  hit: 'v_puff' },
+  daica:    { start: 'v_whistle',                    hit: 'v_grunt' },
+  reindeer: { start: 'v_sleigh', skill: 'v_boing',   hit: 'v_bleat' },
+  gold:     { start: 'v_giggle',                     hit: 'v_crack' },
+  shadow:   { start: 'v_chains', skill: 'v_roar',    hit: 'v_roar' }
 };
 
 // per-character upgrades: 10 levels each; cost of level k (1..10) = base × 1.3^(k-1)
