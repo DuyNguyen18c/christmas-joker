@@ -15,10 +15,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r = p => path.join(ROOT, p);
 
 export const SOURCES = [
-  'core/config.js', 'core/font.js', 'data/sprites.js', 'data/gameplay.js',
-  'core/audio.js', 'core/textures.js', 'core/progress.js',
+  'core/config.js', 'core/font.js', 'data/sprites.js', 'data/gameplay.js', 'data/stages.js',
+  'core/audio.js', 'core/textures.js', 'core/stageTextures.js', 'core/progress.js',
   'ui/widgets.js', 'ui/effects.js', 'ui/village.js', 'ui/dialogue.js',
-  'scenes/Boot.js', 'scenes/Menu.js', 'scenes/Story.js', 'scenes/Lobby.js', 'scenes/Game.js', 'scenes/GameFx.js',
+  'scenes/Boot.js', 'scenes/Menu.js', 'scenes/Story.js', 'scenes/Lobby.js', 'scenes/Game.js', 'scenes/GameFx.js', 'scenes/GameWorld.js',
   'scenes/Pause.js', 'scenes/Over.js', 'scenes/EndOver.js', 'scenes/Win.js', 'scenes/Secret.js',
   'main.js'
 ];

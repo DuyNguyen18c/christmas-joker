@@ -19,6 +19,7 @@ class Boot extends Phaser.Scene {
     Object.keys(SPR).forEach(k => makeTex(this, k, SPR[k], OUTLINED.includes(k)));
     Object.entries(FONT_COLORS).forEach(([n, c]) => buildFont(this, 'f_' + n, c));
     buildWorldTextures(this);
+    buildStageTextures(this);
     CHARS.forEach(ch => {
       const suf = charSuf(ch);
       this.anims.create({ key: 'ride' + suf, frames: [{ key: 'joker0' + suf }, { key: 'joker1' + suf }], frameRate: 6, repeat: -1 });

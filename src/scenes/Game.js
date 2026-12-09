@@ -32,8 +32,7 @@ class Game extends Phaser.Scene {
     this.runMissions = this.endless && !this.trial ? Prog.state().active.map(idx => ({ idx, done: false })) : [];
     this.toastQ = []; this.toastOn = false;
 
-    this.bg = this.add.tileSprite(0, 0, W, H, 'snow').setOrigin(0).setDepth(0);
-    this.track = this.add.tileSprite(0, 0, W, H, 'track').setOrigin(0).setDepth(1);
+    this.worldInit();                               // snow, lanes, back scenery (GameWorld.js)
     this.shade = this.add.rectangle(0, 0, W, H, 0x000000, 0).setOrigin(0).setDepth(2);
 
     this.shadow = this.add.image(LANES[1], PY + 12, 'shadow').setDepth(45);
@@ -60,7 +59,7 @@ class Game extends Phaser.Scene {
     this.confetti = this.add.particles(0, 0, 'conf', { frame: ['c0', 'c1', 'c2', 'c3', 'c4'], speed: { min: 60, max: 160 }, angle: { min: 200, max: 340 }, gravityY: 160, lifespan: 1600, rotate: { min: 0, max: 360 }, scale: 1.5, emitting: false }).setDepth(80);
 
     this.nextEdge = 0; this.nextProp = 40;
-    for (let y = -30; y < H + 40; y += 60) this.spawnEdges(y);
+    for (let y = -EDGE_H; y < H + 40; y += EDGE_H) this.spawnEdges(y);
     for (let y = 40; y < H; y += 95) this.spawnProp(y);
 
     this.fxInit();
@@ -249,7 +248,7 @@ class Game extends Phaser.Scene {
     Snd.sfx('jump');
     // obstacles about to hit right now -> a perfect jump
     this.active.forEach(o => {
-      if (['deco', 'edge', 'prop', 'gift', 'mystery'].indexOf(o.kind) < 0 && !o.hit &&
+      if (['deco', 'edge', 'prop', 'mark', 'gift', 'mystery'].indexOf(o.kind) < 0 && !o.hit &&
         Math.abs(o.x - this.player.x) < 20 && o.y - PY > -2 && o.y - PY < 42) o.perfect = true;
     });
     this.tweens.add({ targets: this.player, y: this.baseY - 16, scale: 1.25, duration: 350, yoyo: true, ease: 'Quad.easeOut' });
@@ -273,7 +272,7 @@ class Game extends Phaser.Scene {
     o.base = K.scale || 1;
     if (K.vars) o.setTexture(pick(K.vars));
     o.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0).setScale(o.base).setFlipX(false)
-      .setDepth(kind === 'deco' || kind === 'edge' ? 3 : kind === 'prop' ? 4 : 40);
+      .setDepth(kind === 'mark' ? 1.5 : kind === 'deco' || kind === 'edge' ? 3 : kind === 'prop' ? 4 : 40);
     if (this.curTint && this.curTint !== 0xffffff && (kind === 'edge' || kind === 'prop' || kind === 'deco')) o.setTint(this.curTint); else o.clearTint();
     o.hit = false; o.passed = false; o.moved = false; o.flying = false; o.perfect = false;
     if (KINDS[kind].anim) o.play(KINDS[kind].anim);
@@ -296,17 +295,17 @@ class Game extends Phaser.Scene {
     this.getObj('deco', Math.round(left ? rnd(8, 30) : rnd(186, 208)), y);
   }
 
-  // continuous snowy cliffs on both sides of the run
+  // continuous snow banks on both sides of the run, in the current stage's style
   spawnEdges(y) {
-    const l = this.getObj('edge', 13, y); l.setTexture(pick(['env_edge0', 'env_edge1', 'env_edge2', 'env_edge3']));
-    const r = this.getObj('edge', W - 13, y); r.setTexture(pick(['env_edge0', 'env_edge1', 'env_edge2', 'env_edge3'])).setFlipX(true);
+    this.getObj('edge', EDGE_W / 2, y).setTexture(this.edgeTex());
+    this.getObj('edge', W - EDGE_W / 2, y).setTexture(this.edgeTex()).setFlipX(true);
   }
 
   // lamps, banners, candy canes, holly... standing on the banks
   spawnProp(y) {
     const left = Math.random() < 0.5;
     const o = this.getObj('prop', left ? 24 : W - 24, y);
-    o.setTexture('env_' + pick(ROADSIDE)).setOrigin(0.5, 1).setFlipX(!left);
+    o.setTexture('env_' + pick(STAGES[this.vStage].props)).setOrigin(0.5, 1).setFlipX(!left);
   }
 
   spawnGift(lane, y) {
@@ -411,6 +410,8 @@ class Game extends Phaser.Scene {
     this.recycleAt(i);
     this.gifts++;
     this.score += this.fever ? 200 : 100;
+    const ns = storyStage(this.gifts);
+    if (ns !== this.storyStage && this.gifts < NEED) { this.storyStage = ns; this.newStage(ns); }
     const left = NEED - this.gifts;
     if (left > 0 && this.gifts === FEVER_AT) { this.startFever(); return; }
     if (this.gifts === 10 || this.gifts === 20) {
@@ -461,7 +462,7 @@ class Game extends Phaser.Scene {
     this.time.delayedCall(300, () => popText(this, W / 2, 168, 'VỀ ĐÍCH THÔI!', { size: 16, color: FONT_COLORS.gold, sw: 4, hold: 1200 }));
     for (let i = this.active.length - 1; i >= 0; i--) {
       const o = this.active[i];
-      if (['deco', 'edge', 'prop'].indexOf(o.kind) < 0) { this.puff.explode(8, o.x, o.y); this.sparkle.explode(6, o.x, o.y); this.recycleAt(i); }
+      if (['deco', 'edge', 'prop', 'mark'].indexOf(o.kind) < 0) { this.puff.explode(8, o.x, o.y); this.sparkle.explode(6, o.x, o.y); this.recycleAt(i); }
     }
     this.finish = this.banner(H + 30, 'FINISH', PAL.p, 'f_gold');
   }
@@ -563,21 +564,8 @@ class Game extends Phaser.Scene {
   }
 
   setStage(st) {
-    const B = BIOMES[st % BIOMES.length];
-    const from = Phaser.Display.Color.ValueToColor(this.curTint || 0xffffff), to = Phaser.Display.Color.ValueToColor(B.tint);
-    this.curTint = B.tint;
-    this.tweens.addCounter({
-      from: 0, to: 100, duration: 1500, onUpdate: tw => {
-        const c = Phaser.Display.Color.Interpolate.ColorWithColor(from, to, 100, tw.getValue());
-        const v = Phaser.Display.Color.GetColor(c.r, c.g, c.b);
-        this.bg.setTint(v); this.track.setTint(v);
-      }
-    });
-    this.shade.setFillStyle(B.ov, this.shade.fillAlpha);
-    this.tweens.add({ targets: this.shade, fillAlpha: B.a, duration: 1500 });
-    this.speedLines.frequency = B.storm ? 30 : 90;
+    this.newStage(st % STAGES.length);              // gate + new scenery (GameWorld.js)
     Snd.sfx('fever');
-    this.pop('CHẶNG ' + (st + 1) + ': ' + B.name, { y: 130, size: 18, color: FONT_COLORS.gold, sw: 4, hold: 1300 });
     const extra = st === 1 ? 'Bom Joker xuất hiện!' : st === 2 ? 'Cẩn thận tuyết lăn đổi làn!' : 'Tốc độ tăng!';
     this.time.delayedCall(350, () => this.pop(extra, { y: 130, size: 11, color: FONT_COLORS.white, sw: 3, hold: 1100 }));
   }
@@ -762,8 +750,7 @@ class Game extends Phaser.Scene {
 
     const mv = this.speed * dt;
     this.dist += mv;
-    this.bg.tilePositionY += mv;
-    this.track.tilePositionY += mv;
+    this.scrollWorld(mv);
     const px = this.player.x, pyc = PY + 3;
     this.shadow.x = px; this.ring.x = px; this.ring2.x = px;
     this.bigBall.x = px;
@@ -778,7 +765,7 @@ class Game extends Phaser.Scene {
       if (o.flying) continue;
       o.y -= mv;
       if (o.y < -60) { this.recycleAt(i); continue; }
-      if (o.kind === 'deco' || o.kind === 'edge' || o.kind === 'prop') continue;
+      if (o.kind === 'deco' || o.kind === 'edge' || o.kind === 'prop' || o.kind === 'mark') continue;
       o.setDepth(o.y > PY + 2 ? 52 : 40);
       if (o.kind === 'ball') {
         o.rotation += dt * 5;
@@ -868,7 +855,7 @@ class Game extends Phaser.Scene {
     if (this.recordFlag) this.recordFlag.y -= mv;
     if (this.started) {
       this.nextEdge -= mv;
-      if (this.nextEdge <= 0) { this.spawnEdges(H + 40 + this.nextEdge); this.nextEdge += 60; }
+      if (this.nextEdge <= 0) { this.spawnEdges(H + 40 + this.nextEdge); this.nextEdge += EDGE_H; }
       this.nextProp -= mv;
       if (this.nextProp <= 0) { this.spawnProp(H + 50); this.nextProp = rnd(70, 150); }
     }

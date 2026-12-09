@@ -119,13 +119,6 @@ function mission(i) {
   const n = base.stat === 'mult' ? base.n : base.n * (1 + tier);
   return { stat: base.stat, n, text: base.text(n), reward: Math.min(200, 30 + i * 10) };
 }
-const BIOMES = [
-  { name: 'BUỔI SÁNG', tint: 0xffffff, ov: 0x000000, a: 0 },
-  { name: 'HOÀNG HÔN', tint: 0xffd2b4, ov: 0xff7a3d, a: 0.14 },
-  { name: 'ĐÊM ĐÔNG', tint: 0xa9b0e8, ov: 0x140c40, a: 0.3 },
-  { name: 'CỰC QUANG', tint: 0xb8f5dc, ov: 0x20b080, a: 0.16 },
-  { name: 'BÃO TUYẾT', tint: 0xdfe5f5, ov: 0xffffff, a: 0.22, storm: true }
-];
 const POWERS = {
   shield: { name: '+1 KHIÊN!', dur: 0, color: '#bfefff' },
   magnet: { name: 'NAM CHÂM HÚT QUÀ!', dur: 8, color: '#ff4d5e' },
@@ -137,7 +130,6 @@ const POWERS = {
 const OUTLINED = ['ic_magnet', 'ic_slow', 'ic_x2', 'ic_shield', 'ic_q', 'ball', 'giftY0', 'giftY1', ...Object.keys(SPR).filter(k => k.indexOf('joker') === 0 && k.indexOf('_') > 0), 'joker0', 'joker1', 'tree', 'snowman', 'rock', 'bomb0', 'bomb1', 'gift0', 'gift1',
   'giftP0', 'giftP1', 'giftG0', 'giftG1', 'minitree'];
 
-const ROADSIDE = ['lamp0s', 'flag0s', 'flag1s', 'canes', 'bushs', 'branchs', 'fence0s'];
 // scenery images come from assets/atlas.png (source files in art/env): the "...s" versions
 // are the small ones used on the slope, full-size ones dress the dialogue village
 // hitboxes: w = half width, hh = half height, oy = y offset of box centre
@@ -151,6 +143,7 @@ const KINDS = {
   mystery: { tex: 'giftY0',   w: 10, hh: 10, oy: 0 },
   ball:    { tex: 'ball',     w: 6, hh: 6, oy: 0 },
   edge:    { tex: 'env_edge0' },
+  mark:    { tex: 'mk_ski' },
   prop:    { tex: 'env_lamp0' },
   deco:    { tex: 'minitree' }
 };

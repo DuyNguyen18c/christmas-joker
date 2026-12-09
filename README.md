@@ -79,7 +79,7 @@ Nhân vật, chữ pixel và âm thanh được tạo bằng code; cảnh vật 
 - Combo: nhặt quà liên tiếp không va chạm → x2…x5. Va chạm là mất combo.
 - Hộp quà vàng: +1 khiên, nam châm, chạy chậm, nhân đôi quà hoặc +1 mạng.
 - SUÝT HẸO: đổi làn né ở giây chót (≤ 0,3 s) → +quà.
-- Mỗi 500 m sang chặng mới (Hoàng hôn → Đêm đông → Cực quang → Bão tuyết), có bom và tuyết lăn đổi làn.
+- Mỗi 500 m sang chặng mới qua một cổng chào: Rừng thông → Làng Noel → Hồ băng → Xưởng kẹo → Bão tuyết (lặp lại), có bom và tuyết lăn đổi làn. Màn chính đổi chặng ở mốc 10, 20 và 25 quà.
 - Nhiệm vụ thưởng quà. Mỗi nhân vật chưa mở được chơi thử miễn phí 1 lần (lượt thử không tính quà, kỷ lục, nhiệm vụ).
 
 | Nhân vật | Giá | Năng lực |
