@@ -1,8 +1,17 @@
 // ================================================================ BOOT THE GAME
+const SCENES = [Boot, Menu, Story, Lobby, Game, Pause, Over, EndOver, Win, Secret];
+// every scene looks at the 216×384 world through a camera zoomed to the render scale
+SCENES.forEach(C => {
+  const create = C.prototype.create;
+  C.prototype.create = function (...args) {
+    this.cameras.main.setZoom(RENDER_SCALE).centerOn(W / 2, H / 2);
+    return create ? create.apply(this, args) : undefined;
+  };
+});
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: W, height: H,
+  width: W * RENDER_SCALE, height: H * RENDER_SCALE,
   backgroundColor: '#1a0f2e',
   pixelArt: true, roundPixels: true, antialias: false,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
@@ -11,7 +20,7 @@ const game = new Phaser.Game({
   render: { powerPreference: 'high-performance' },
   disableContextMenu: true,
   banner: false,
-  scene: [Boot, Menu, Story, Lobby, Game, Pause, Over, EndOver, Win, Secret]
+  scene: SCENES
 });
 window.__CJ = game;
 window.__CJ_SND = Snd;

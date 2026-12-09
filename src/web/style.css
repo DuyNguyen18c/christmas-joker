@@ -8,9 +8,8 @@ html, body {
 #game { position: fixed; inset: 0; }
 canvas {
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  -ms-interpolation-mode: nearest-neighbor;
+  /* the canvas is already close to screen resolution (see RENDER_SCALE): smooth the last small resize */
+  image-rendering: auto;
 }
 
 /* loading screen (plain HTML, visible before the engine has even downloaded) */

@@ -179,24 +179,26 @@ class Game extends Phaser.Scene {
 
   // ---------------------------------------------------- input: one swipe = one lane; reindeer: swipe up = jump
   setupInput() {
+    const wp = p => this.cameras.main.getWorldPoint(p.x, p.y);   // screen -> 216×384 world
     this.input.on('pointerdown', (p, over) => {
       if (over.length) return;
-      this.sw = { x: p.x, y: p.y, used: false };
+      const q = wp(p);
+      this.sw = { x: q.x, y: q.y, used: false };
     });
     this.input.on('pointermove', p => {
       const s = this.sw;
       if (!s || s.used || !p.isDown) return;
-      const dx = p.x - s.x, dy = p.y - s.y;
+      const q = wp(p), dx = q.x - s.x, dy = q.y - s.y;
       if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 0.7) { s.used = true; this.moveLane(dx > 0 ? 1 : -1); }
       else if (this.ch.id === 'reindeer' && dy < -18 && -dy > Math.abs(dx) * 1.6) { s.used = true; this.jump(); }
     });
     this.input.on('pointerup', p => {
       const s = this.sw; this.sw = null;
       if (!s || s.used) return;
-      const dx = p.x - s.x, dy = p.y - s.y;
+      const q = wp(p), dx = q.x - s.x, dy = q.y - s.y;
       if (this.ch.id === 'reindeer' && dy < -12 && -dy > Math.abs(dx) * 1.6) this.jump();
       else if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 0.7) this.moveLane(dx > 0 ? 1 : -1);
-      else if (Math.abs(dx) < 12 && Math.abs(dy) < 16) this.moveLane(p.x < W / 2 ? -1 : 1);
+      else if (Math.abs(dx) < 12 && Math.abs(dy) < 16) this.moveLane(q.x < W / 2 ? -1 : 1);
     });
     const kb = this.input.keyboard;
     kb.on('keydown-LEFT', () => this.moveLane(-1));

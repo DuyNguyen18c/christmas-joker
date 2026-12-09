@@ -7,7 +7,13 @@ const FEVER_AT = NEED - 5;            // "only 5 left" rush mode
 const MAX_LIVES = 3;
 const SECRET_NAME = 'Nguyễn Đ. Duy';            // name shown on the scroll
 const FF = '"Trebuchet MS", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-const TEXT_RES = Math.min(8, Math.max(3, Math.ceil((window.devicePixelRatio || 1) * 2.5)));
+// The game is designed at 216×384 "logical" pixels, but drawn K times bigger (camera zoom) so the
+// canvas has about as many pixels as the phone screen: pixel art stays blocky, text gets sharp.
+const RENDER_SCALE = (() => {
+  const fit = Math.min(window.innerWidth / W, window.innerHeight / H) || 1;
+  return Math.max(2, Math.min(4, Math.ceil(fit * (window.devicePixelRatio || 1) - 0.15)));
+})();
+const TEXT_RES = RENDER_SCALE;        // text texture = exactly one texel per canvas pixel
 
 const STORY_LINES = [
   'Mẹ kiếp! Tại sao ai cũng có quà mà ta lại không có?',
