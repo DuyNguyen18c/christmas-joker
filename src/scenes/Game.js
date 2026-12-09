@@ -556,8 +556,8 @@ class Game extends Phaser.Scene {
     if (nm > this.mult) {
       this.mult = nm; this.maxMult = Math.max(this.maxMult, nm);
       Snd.sfx('fever');
-      // combo-ups keep their big centre pop: the one hype moment worth a banner
-      popText(this, W / 2, 150, 'COMBO x' + nm + '!', { size: 22, color: nm >= 5 ? FONT_COLORS.red : FONT_COLORS.gold, sw: 5, hold: 700 });
+      // combo-up pops right by the rider like the +gift numbers, just bigger, then floats away
+      popText(this, clamp(this.player.x, 30, W - 30), PY - 34, 'COMBO x' + nm + '!', { size: 14, color: nm >= 5 ? FONT_COLORS.red : FONT_COLORS.gold, sw: 4, hold: 450, depth: 121 });
       this.tweens.add({ targets: this.comboTxt.both(), scale: 2, duration: 120, yoyo: true });
       if (nm >= 5) this.setOnFire(true);
     } else this.giftChime();
