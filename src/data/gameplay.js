@@ -118,7 +118,7 @@ const POWERS = {
   life:   { name: '+1 MẠNG!', dur: 0, color: '#7be08f' }
 };
 
-const OUTLINED = ['ball', 'giftY0', 'giftY1', ...Object.keys(SPR).filter(k => k.indexOf('joker') === 0 && k.indexOf('_') > 0), 'joker0', 'joker1', 'tree', 'snowman', 'rock', 'bomb0', 'bomb1', 'gift0', 'gift1',
+const OUTLINED = ['ic_magnet', 'ic_slow', 'ic_x2', 'ic_shield', 'ic_q', 'ball', 'giftY0', 'giftY1', ...Object.keys(SPR).filter(k => k.indexOf('joker') === 0 && k.indexOf('_') > 0), 'joker0', 'joker1', 'tree', 'snowman', 'rock', 'bomb0', 'bomb1', 'gift0', 'gift1',
   'giftP0', 'giftP1', 'giftG0', 'giftG1', 'minitree'];
 
 const ROADSIDE = ['lamp0s', 'flag0s', 'flag1s', 'canes', 'bushs', 'branchs', 'fence0s'];

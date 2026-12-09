@@ -42,11 +42,23 @@ const Snd = {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(fl); fl.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.05);
   },
-  sfx(n) {
+  sfx(n, arg) {
     if (!this.ctx || this.muted) return;
     switch (n) {
       case 'move': this.hiss(0.12, 0.12, 0, 3000, 'bandpass'); break;
-      case 'gift': [784, 988, 1319].forEach((f, i) => this.tone(f, 0.12, 'square', 0.09, i * 0.06)); break;
+      case 'gift': { const p = Math.pow(2, Math.min(arg || 0, 12) / 24);   // rises with the pickup streak
+        [784, 988, 1319].forEach((f, i) => this.tone(f * p, 0.12, 'square', 0.09, i * 0.06)); break; }
+      case 'roll': this.tone(1400, 0.03, 'square', 0.05); break;
+      case 'rollstop': this.tone(880, 0.08, 'square', 0.1); this.tone(1760, 0.14, 'triangle', 0.08, 0.05); break;
+      case 'pw_magnet': this.tone(300, 0.3, 'triangle', 0.12, 0, 900); this.tone(450, 0.3, 'triangle', 0.07, 0.05, 1350); break;
+      case 'pw_slow': this.tone(900, 0.45, 'triangle', 0.12, 0, 300); this.tone(600, 0.45, 'sine', 0.06, 0.08, 200); break;
+      case 'pw_double': this.tone(1568, 0.12, 'square', 0.08); this.tone(2093, 0.22, 'square', 0.08, 0.1); break;
+      case 'pw_shield': this.tone(1760, 0.25, 'triangle', 0.1); this.tone(2637, 0.3, 'triangle', 0.06, 0.04); this.hiss(0.15, 0.05, 0, 6000, 'highpass'); break;
+      case 'pw_life': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.12, i * 0.07)); break;
+      case 'heartin': this.tone(1046, 0.08, 'square', 0.07); this.tone(1568, 0.12, 'triangle', 0.07, 0.06); break;
+      case 'sk_vacuum': this.hiss(0.5, 0.12, 0, 1500, 'bandpass'); this.tone(200, 0.4, 'triangle', 0.08, 0, 700); break;
+      case 'sk_snowball': this.tone(140, 0.4, 'square', 0.08, 0, 60); this.hiss(0.4, 0.14, 0, 500); break;
+      case 'sk_ghost': this.tone(500, 0.5, 'sine', 0.1, 0, 250); this.tone(750, 0.5, 'sine', 0.06, 0.06, 375); break;
       case 'hit': this.tone(220, 0.3, 'square', 0.16, 0, 70); this.hiss(0.2, 0.15, 0, 800); break;
       case 'boom': this.hiss(0.6, 0.4, 0, 600); this.tone(120, 0.5, 'triangle', 0.3, 0, 40); break;
       case 'click': this.tone(660, 0.06, 'square', 0.08); break;

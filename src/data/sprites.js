@@ -88,3 +88,12 @@ const recolor = (rows, map) => rows.map(r => r.replace(/./g, ch => map[ch] || ch
 });
 
 ['0', '1'].forEach(f => { SPR['giftY' + f] = recolor(SPR['gift' + f], { r: 'Y', R: 'y', y: 'w', b: 'Y' }); });
+
+// ---- power-up icons (head badge, HUD slot, mystery-box roll)
+Object.assign(SPR, {
+  ic_magnet: ['.ww...ww.', '.ss...ss.', '.RR...RR.', '.RR...RR.', '.RR...RR.', '.RRR.RRR.', '..RRRRR..', '...rrr...'],
+  ic_slow: ['ooooooo', '.fyyyf.', '.fyyyf.', '..fyf..', '...y...', '..f.f..', '.f.y.f.', '.fyyyf.', 'ooooooo'],
+  ic_x2: ['y..y.yyy.', 'y..y....y', '.yy....y.', '.yy...y..', 'y..y.y...', 'y..y.yyyy'],
+  ic_shield: ['.ccccc.', 'cCwCCCc', 'cCwCCCc', 'cCCCCCc', '.cCCCc.', '.cCCCc.', '..cCc..', '...c...'],
+  ic_q: ['.yyy.', 'y...y', '....y', '..yy.', '..y..', '.....', '..y..']
+});
