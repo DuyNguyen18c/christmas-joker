@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -8,32 +8,28 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1a0f2e">
 <title>Christmas Joker: Snowboard Mayhem</title>
-<meta name="claude:search" content="A portrait pixel-art arcade game where a Christmas Joker snowboards down a snowy mountain. Swipe or use arrow keys to switch between three lanes, dodge pine trees, snowmen, ice rocks and bombs, and collect gift boxes. Reach the finish with five gifts to unlock a secret reveal. Endless-runner style, 16-bit retro look in purple, green, red and gold.">
-<style>
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    background: #1a0f2e; overflow: hidden;
-    touch-action: none; overscroll-behavior: none;
-    -webkit-user-select: none; user-select: none;
-    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  }
-  #game { position: fixed; inset: 0; }
-  canvas {
-    display: block;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
-    -ms-interpolation-mode: nearest-neighbor;
-  }
-  #loading {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    color: #f6c945; font: bold 14px monospace; letter-spacing: 2px;
-  }
-</style>
+<meta name="description" content="Game pixel-art Giáng Sinh: trượt tuyết 3 làn, né chướng ngại, nhặt 30 hộp quà.">
+<link rel="stylesheet" href="css/style.css?v=028aea00e6">
+<script>
+  window.CJ_VERSION = '028aea00e6';
+  // Start downloading the sprite atlas right away, in parallel with the engine script,
+  // so it is already in the browser cache when the game asks for it.
+  (function (v) { new Image().src = 'assets/atlas.png?v=' + v; fetch('assets/atlas.json?v=' + v).catch(function () {}); })(window.CJ_VERSION);
+</script>
+<script defer src="lib/phaser.min.js?v=028aea00e6"></script>
+<script defer src="js/game.min.js?v=028aea00e6"></script>
 </head>
 <body>
-<div id="loading">LOADING...</div>
+<div id="loading">
+  <div class="title">CHRISTMAS<br><b>JOKER</b></div>
+  <div class="track"><div id="bar"></div></div>
+  <div class="hint">ĐANG TẢI...</div>
+</div>
 <div id="game"></div>
-<script src="phaser.min.js"></script>
-<script src="game.js?v=20261209-1420"></script>
+<script>
+  // Offline cache: the second visit (scanning the QR again) opens instantly.
+  if ('serviceWorker' in navigator && location.protocol === 'https:')
+    addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+</script>
 </body>
 </html>

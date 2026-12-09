@@ -1,0 +1,27 @@
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: #1a0f2e; overflow: hidden;
+  touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#game { position: fixed; inset: 0; }
+canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  -ms-interpolation-mode: nearest-neighbor;
+}
+
+/* loading screen (plain HTML, visible before the engine has even downloaded) */
+#loading {
+  position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+  font: bold 14px monospace; letter-spacing: 2px; color: #f6c945;
+}
+#loading .title { text-align: center; font-size: 22px; line-height: 1.15; letter-spacing: 4px; color: #f6c945; }
+#loading .title b { font-size: 40px; color: #e23b4a; text-shadow: 3px 3px 0 #4b1030; }
+#loading .track { width: 160px; height: 10px; border: 2px solid #f6c945; padding: 2px; box-sizing: content-box; }
+#bar { height: 100%; width: 0; background: #e23b4a; transition: width .25s; animation: boot 6s ease-out forwards; }
+#loading .hint { font-size: 11px; color: #b8a8d8; }
+@keyframes boot { to { width: 30%; } }
