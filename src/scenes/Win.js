@@ -37,7 +37,7 @@ class Win extends Phaser.Scene {
       const hasPor = this.textures.exists('por_smug');
       if (hasPor) darkXmas(this);
       dialogue(this, WIN_LINES, () => this.scene.start('Secret'), {
-        faces: hasPor ? ['smug', 'laugh'] : null,
+        faces: hasPor ? ['smug', 'sly', 'laugh'] : null,
         onLine: () => this.tweens.add({ targets: j, scale: 2.3, duration: 120, yoyo: true })
       });
     });

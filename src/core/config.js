@@ -15,8 +15,9 @@ const STORY_LINES = [
   'Và… và ta sẽ tiết lộ danh tính của kẻ gây ra tất cả những rắc rối với Gotham gần đây, được chứ?'
 ];
 const WIN_LINES = [
-  'Ta biết là ngươi sẽ làm được mà.',
-  'Như đã hứa, ta sẽ tiết lộ danh tính của kẻ gây rối. Cẩn thận kẻo Shock! A-Ha-Ha-Ha'
+  'Giỏi lắm! Nhưng còn một thứ quan trọng hơn...',
+  'Thứ trên tay ngươi không phải kẹo đâu, đó là BOM hẹn giờ! Ngươi có 60 giây để hủy nó.',
+  'Muốn biết hung thủ là ai ư? Ta cho ngươi xem... Chúc MAY MẮN! A-HA-HA-HA!'
 ];
 
 const PAL = {
