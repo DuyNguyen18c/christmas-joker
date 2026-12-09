@@ -6,7 +6,6 @@ function dialogue(scene, lines, onDone, opts = {}) {
   if (opts.faces && scene.textures.exists(faceKey(0))) {
     por = scene.add.image(W - 4, top + 3, faceKey(0)).setOrigin(1, 1).setDepth(depth - 1).setAlpha(0);
     scene.tweens.add({ targets: por, alpha: 1, x: W - 2, duration: 400, ease: 'Quad.easeOut' });
-    scene.tweens.add({ targets: por, y: top + 2, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // breathing
   }
   const g = scene.add.graphics().setDepth(depth);
   g.fillStyle(hex(PAL.k)).fillRect(6, top - 2, W - 12, 102);
@@ -36,9 +35,12 @@ function dialogue(scene, lines, onDone, opts = {}) {
     if (opts.onLine) opts.onLine(i);
     if (por) {
       if (scene.textures.exists(faceKey(i))) por.setTexture(faceKey(i));
-      if (/Mẹ kiếp|!/.test(full) && i === 0) scene.tweens.add({ targets: por, x: { from: W - 5, to: W + 1 }, duration: 60, yoyo: true, repeat: 5, onComplete: () => { por.x = W - 2; } });
-      else if (/Ha-Ha/i.test(full)) scene.tweens.add({ targets: por, angle: { from: -3, to: 3 }, duration: 110, yoyo: true, repeat: 7, onComplete: () => { por.angle = 0; } });
-      else scene.tweens.add({ targets: por, y: '-=3', duration: 110, yoyo: true });
+      // one short, gentle reaction per line, then the portrait stays still while waiting for a tap
+      // (the old looping 1-px "breathing" bob read as jitter on the low-res canvas)
+      if (i > 0) { scene.tweens.killTweensOf(por); por.setPosition(W - 2, top + 3).setAngle(0).setAlpha(1); }
+      if (/Mẹ kiếp/.test(full)) scene.tweens.add({ targets: por, x: { from: W - 4, to: W }, duration: 90, yoyo: true, repeat: 2, onComplete: () => { por.x = W - 2; } });
+      else if (/Ha-Ha/i.test(full)) scene.tweens.add({ targets: por, angle: { from: -2, to: 2 }, duration: 220, yoyo: true, repeat: 2, ease: 'Sine.easeInOut', onComplete: () => { por.angle = 0; } });
+      else scene.tweens.add({ targets: por, y: top, duration: 220, yoyo: true, ease: 'Sine.easeOut' });
     }
     ev = scene.time.addEvent({
       delay: 32, loop: true, callback: () => {
