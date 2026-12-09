@@ -75,3 +75,24 @@ function softFlash(scene, rgb, alpha = 0.22, ms = 380) {
   scene.tweens.add({ targets: r, alpha: 0, duration: ms, ease: 'Sine.easeOut', onComplete: () => r.destroy() });
 }
 
+
+// ---- cosmetics (shop): trail behind the board and the gift-pickup burst
+function cosTrail(scene, c, depth, cfg = {}) {
+  const main = scene.add.particles(0, 0, c.tex, Object.assign({
+    speedY: { min: -70, max: -35 }, speedX: { min: -12, max: 12 }, lifespan: { min: 550, max: 850 },
+    scale: { start: 2, end: 0.3 }, alpha: { start: 1, end: 0.2 }, frequency: 28, quantity: 1
+  }, cosLook(c), cfg)).setDepth(depth);
+  return { follow(t, ox, oy) { main.startFollow(t, ox, oy); }, stop() { main.stop(); }, list: [main] };
+}
+function cosBurst(scene, c, depth) {
+  const make = (look, cfg) => scene.add.particles(0, 0, c.tex, Object.assign({ emitting: false }, look, cfg)).setDepth(depth);
+  const main = make(cosLook(c), c.cfg);
+  const pop = c.pop ? make({ tint: c.pop.tint }, c.pop.cfg) : null;
+  return {
+    fire(x, y, more = 1) {
+      main.explode(Math.round(c.n * more), x, y);
+      if (pop) scene.time.delayedCall(c.pop.delay, () => { if (pop.active) pop.explode(Math.round(c.pop.n * more), x, y - 4); });
+    },
+    list: [main, pop].filter(Boolean)
+  };
+}

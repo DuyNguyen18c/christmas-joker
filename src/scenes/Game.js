@@ -66,12 +66,9 @@ class Game extends Phaser.Scene {
       scale: { start: 1, end: 0 }, alpha: { start: 1, end: 0 }, frequency: 30, quantity: 1
     }).setDepth(46);
     // cosmetic trail (shop): a ribbon of coloured particles streaming behind the board
-    this.trailFx = trail.id === 'snow' ? null : this.add.particles(0, 0, trail.tex, Object.assign({
-      speedY: { min: -70, max: -35 }, speedX: { min: -12, max: 12 }, lifespan: { min: 550, max: 850 },
-      scale: { start: 1.8, end: 0.3 }, alpha: { start: 1, end: 0.2 }, frequency: 35, quantity: 1
-    }, cosLook(trail))).setDepth(45);
-    if (this.trailFx) this.trailFx.startFollow(this.player, 0, this.hero ? -3 : 11);
-    this.pickFx = this.add.particles(0, 0, burst.tex, Object.assign({ speed: { min: 40, max: 115 }, lifespan: 650, scale: { start: burst.id === 'conf' ? 1.6 : 2.2, end: 0 }, emitting: false }, cosLook(burst))).setDepth(70);
+    this.trailFx = trail.id === 'snow' ? null : cosTrail(this, trail, 45);
+    if (this.trailFx) this.trailFx.follow(this.player, 0, this.hero ? -3 : 11);
+    this.pickFx = cosBurst(this, burst, 70);
     this.spray.startFollow(this.player, 0, this.hero ? -3 : 11);
     this.speedLines = snowfall(this, 60, true);
     this.speedLines.stop();
@@ -436,7 +433,7 @@ class Game extends Phaser.Scene {
 
   collect(o, i) {
     if (this.endless) { this.collectEndless(o, i); return; }
-    this.pickFx.explode(this.fever ? 24 : 16, o.x, o.y);
+    this.pickFx.fire(o.x, o.y, this.fever ? 1.4 : 1);
     this.flyGift(o.texture.key, o.x, o.y);
     this.recycleAt(i);
     this.gifts++;
@@ -517,7 +514,7 @@ class Game extends Phaser.Scene {
 
   collectEndless(o, i) {
     const myst = o.kind === 'mystery';
-    this.pickFx.explode(myst ? 30 : 16, o.x, o.y);
+    this.pickFx.fire(o.x, o.y, myst ? 1.8 : 1);
     if (!myst) this.flyGift(o.texture.key, o.x, o.y);
     this.recycleAt(i);
     if (myst) {

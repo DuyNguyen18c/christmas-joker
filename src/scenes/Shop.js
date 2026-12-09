@@ -50,8 +50,8 @@ class Shop extends Phaser.Scene {
       this.keep(button(this, W - 22, 108, '>', () => step(1), { w: 20, h: 22, fill: PAL.x, depth: 50 }));
     }
     this.keep(vtxt(this, W / 2, 150, ch.name, { size: 13, color: FONT_COLORS.gold }));
-    if (Prog.owned().indexOf(ch.id) < 0) this.keep(vtxt(this, W / 2, 80, 'chưa mua', { size: 8, color: '#9a8ab8', stroke: null }));
-    this.keep(vtxt(this, W / 2, 163, 'CẤP ' + L + ' / ' + CHAR_MAX, { size: 9, color: FONT_COLORS.white, stroke: null }));
+    const owned = Prog.owned().indexOf(ch.id) >= 0;
+    this.keep(vtxt(this, W / 2, 163, 'CẤP ' + L + ' / ' + CHAR_MAX + (owned ? '' : ' · CHƯA MUA'), { size: 9, color: owned ? FONT_COLORS.white : '#9a8ab8', stroke: null }));
     for (let k = 0; k < CHAR_MAX; k++) this.keep(this.add.rectangle(29 + k * 16, 174, 14, 4, k < L ? hex(PAL.y) : hex('#3a2458')).setOrigin(0, 0.5));
     this.keep(vtxt(this, 14, 186, 'Hiện tại', { size: 8, ox: 0, stroke: null, color: '#9a8ab8' }));
     this.keep(vtxt(this, 14, 198, L ? up.fx(L) : 'Chưa nâng cấp', { size: 9, ox: 0, stroke: null, color: FONT_COLORS.white }));
@@ -62,7 +62,12 @@ class Shop extends Phaser.Scene {
     const ab = this.keep(vtxt(this, 14, 246, ch.ab, { px: 8, ox: 0, oy: 0, wrap: W - 30, align: 'left', stroke: null, color: FONT_COLORS.ice }));
     ab.y = 242;
     if (full) this.keep(vtxt(this, W / 2, 322, 'ĐÃ TỐI ĐA!', { size: 14, color: FONT_COLORS.green, sw: 4 }));
-    else {
+    else if (Prog.owned().indexOf(ch.id) < 0) {        // must buy the character first
+      this.keep(button(this, W / 2, 322, 'MUA TRƯỚC Ở SẢNH · ' + ch.price, () => {
+        Snd.sfx('bump');
+        popText(this, W / 2, 300, 'Mua nhân vật này trước đã!', { size: 12, color: FONT_COLORS.red, hold: 800 });
+      }, { w: 170, h: 22, size: 10, fill: PAL.x, depth: 50 }));
+    } else {
       const cost = charUpCost(ch.id, L + 1);
       this.keep(button(this, W / 2, 322, 'LÊN CẤP · ' + cost, () => {
         if (!Prog.charUp(ch.id)) { this.short(cost); return; }
@@ -110,43 +115,51 @@ class Shop extends Phaser.Scene {
     });
   }
 
-  // ---- cosmetics: trail + pickup burst, each tile shows a live preview
+  // ---- cosmetics: tap a tile to preview/select it, then MUA (buy) or DÙNG (use) below
   tab_cos() {
+    if (!this.cosSel) this.cosSel = { trail: Prog.equipped('trail').id, burst: Prog.equipped('burst').id };
     const g = this.keep(this.add.graphics());
     pixelPanel(g, 6, 64, W - 12, 138);
     pixelPanel(g, 6, 206, W - 12, 138);
     this.keep(vtxt(this, 12, 73, 'VỆT TRƯỢT', { size: 10, color: FONT_COLORS.gold, ox: 0 }));
     this.keep(vtxt(this, 12, 215, 'HIỆU ỨNG NHẶT QUÀ', { size: 10, color: FONT_COLORS.gold, ox: 0 }));
-    const tiles = (kind, list, y0) => {
-      const eq = Prog.equipped(kind).id;
+    const section = (kind, list, y0) => {
+      const eq = Prog.equipped(kind).id, selId = this.cosSel[kind];
       list.forEach((c, i) => {
-        const x = 12 + (i % 3) * 65, y = y0 + Math.floor(i / 3) * 56, has = Prog.hasCos(kind, c.id), on = c.id === eq;
+        const x = 12 + (i % 3) * 65, y = y0 + Math.floor(i / 3) * 48, has = Prog.hasCos(kind, c.id), on = c.id === eq, sel = c.id === selId;
         const tg = this.keep(this.add.graphics().setDepth(2));
-        tg.fillStyle(hex(on ? PAL.y : '#4b2d78')).fillRect(x, y, 62, 52);
-        tg.fillStyle(hex(on ? '#3a2458' : '#1d1233')).fillRect(x + 1, y + 1, 60, 50);
-        const cx = x + 31, cy = y + 20;
+        tg.fillStyle(hex(sel ? '#ffffff' : on ? PAL.y : '#4b2d78')).fillRect(x, y, 62, 44);
+        tg.fillStyle(hex(sel ? '#3a2458' : '#1d1233')).fillRect(x + 1, y + 1, 60, 42);
+        const cx = x + 31, cy = y + 15;
         if (kind === 'trail') {
-          this.keep(this.add.particles(cx, cy + 8, c.tex, Object.assign({ speedY: { min: -40, max: -15 }, speedX: { min: -14, max: 14 },
-            lifespan: 700, frequency: 45, scale: { start: 1.6, end: 0 } }, cosLook(c))).setDepth(3));
+          const t = cosTrail(this, c, 3, { lifespan: { min: 300, max: 420 } });
+          t.follow({ x: cx, y: cy + 8 }, 0, 0);
+          t.list.forEach(o => this.keep(o));
         } else {
-          const e = this.keep(this.add.particles(cx, cy, c.tex, Object.assign({ speed: { min: 12, max: 34 }, lifespan: 600, scale: { start: 1.4, end: 0 }, emitting: false }, cosLook(c))).setDepth(3));
+          const b = cosBurst(this, c, 3);
+          b.list.forEach(o => this.keep(o));
           this.keep(this.add.image(cx, cy, 'gift0').setDepth(3));
-          this.keep(this.time.addEvent({ delay: 900, loop: true, startAt: 600 + i * 150, callback: () => e.explode(10) }));
+          this.keep(this.time.addEvent({ delay: 1200, loop: true, startAt: 700 + i * 180, callback: () => b.fire(cx, cy, 0.6) }));
         }
-        this.keep(vtxt(this, cx, y + 36, c.name, { size: 8, stroke: null, color: FONT_COLORS.white }).setDepth(3));
-        this.keep(vtxt(this, cx, y + 46, on ? '✓ ĐANG DÙNG' : has ? 'chạm để dùng' : c.price + ' quà',
+        this.keep(vtxt(this, cx, y + 30, c.name, { size: 8, stroke: null, color: FONT_COLORS.white }).setDepth(3));
+        this.keep(vtxt(this, cx, y + 39, on ? '✓ ĐANG DÙNG' : has ? 'đã có' : c.price + ' quà',
           { size: 7, stroke: null, color: on ? FONT_COLORS.green : has ? FONT_COLORS.ice : (Prog.wallet() >= c.price ? FONT_COLORS.gold : '#9a8ab8') }).setDepth(3));
-        const z = this.keep(this.add.zone(x, y, 62, 52).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(4));
-        z.on('pointerdown', () => {
-          if (on) return;
-          if (has) { Snd.sfx('click'); Prog.equip(kind, c.id); this.build(); return; }
-          if (!Prog.buyCos(kind, c.id)) { this.short(c.price); return; }
-          Prog.equip(kind, c.id);
-          this.bought('ĐÃ MUA ' + c.name.toUpperCase() + '!');
-        });
+        const z = this.keep(this.add.zone(x, y, 62, 44).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(4));
+        z.on('pointerdown', () => { if (!sel) { Snd.sfx('click'); this.cosSel[kind] = c.id; this.build(); } });
       });
+      // action row for the selected one: MUA if not owned, DÙNG if owned, or already in use
+      const c = list.find(x => x.id === selId), has = Prog.hasCos(kind, c.id), on = c.id === eq, y = y0 + 106;
+      this.keep(vtxt(this, 12, y + 4, c.name, { size: 10, ox: 0, color: FONT_COLORS.white }));
+      if (on) this.keep(vtxt(this, W - 44, y + 4, '✓ ĐANG DÙNG', { size: 9, color: FONT_COLORS.green, stroke: null }));
+      else if (has) this.keep(button(this, W - 44, y + 4, 'DÙNG', () => { Prog.equip(kind, c.id); Snd.sfx('click'); this.build(); },
+        { w: 74, h: 16, size: 10, fill: PAL.p, color: 'gold', depth: 50 }));
+      else this.keep(button(this, W - 44, y + 4, 'MUA · ' + c.price, () => {
+        if (!Prog.buyCos(kind, c.id)) { this.short(c.price); return; }
+        Prog.equip(kind, c.id);
+        this.bought('ĐÃ MUA ' + c.name.toUpperCase() + '!');
+      }, { w: 74, h: 16, size: 10, fill: Prog.wallet() >= c.price ? PAL.G : PAL.x, depth: 50 }));
     };
-    tiles('trail', TRAILS, 82);
-    tiles('burst', BURSTS, 224);
+    section('trail', TRAILS, 80);
+    section('burst', BURSTS, 222);
   }
 }

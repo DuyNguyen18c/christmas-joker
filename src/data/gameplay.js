@@ -159,21 +159,29 @@ const charUpCost = (id, k) => Math.round(CHAR_UP[id].base * Math.pow(1.3, k - 1)
 
 // cosmetics: a snow-spray trail and a gift-pickup burst (looks only)
 const TRAILS = [
-  { id: 'snow', name: 'Tuyết', price: 0, tex: 'flake', tint: [0xffffff] },
+  { id: 'snow', name: 'Tuyết', price: 0, tex: 'flake', tint: [0xcfe0f2, 0x9db8d9] },
   { id: 'ice', name: 'Băng xanh', price: 150, tex: 'px_star', tint: [0x3aa8e0, 0x62b6e0, 0x1f7fc0] },
   { id: 'candy', name: 'Kẹo gậy', price: 250, tex: 'flake', tint: [0xff3b4e, 0xc81e3a, 0xff8fa0] },
   { id: 'gold', name: 'Kim tuyến', price: 350, tex: 'px_star', tint: [0xf6c945, 0xffb13b, 0xe08a1e] },
   { id: 'rainbow', name: 'Cầu vồng', price: 500, tex: 'flake', tint: [0xff3b4e, 0xffb13b, 0xf6c945, 0x7be08f, 0x62b6e0, 0xc38bff] },
-  { id: 'heart', name: 'Trái tim', price: 700, tex: 'px_heart', tint: [0xff3b4e, 0xff8fa0] }
+  { id: 'heart', name: 'Trái tim', price: 700, tex: 'px_heart', tint: [0xff3b4e, 0xff6f86, 0xc81e3a] }
 ];
+// each pickup effect moves differently: confetti flutters down, snow drifts, stars shoot out,
+// fireworks burst in a ring then pop a second time, hearts float up
 const BURSTS = [
-  { id: 'conf', name: 'Hoa giấy', price: 0, tex: 'conf', frame: ['c1', 'c4', 'c2'] },
-  { id: 'snow', name: 'Bông tuyết', price: 120, tex: 'px_star', tint: [0x62b6e0, 0x9fd8ff, 0x3aa8e0] },
-  { id: 'star', name: 'Sao vàng', price: 220, tex: 'px_star', tint: [0xf6c945, 0xffb13b] },
-  { id: 'fire', name: 'Pháo hoa', price: 350, tex: 'flake', tint: [0xff3b4e, 0xffb13b, 0xf6c945, 0xffffff] },
-  { id: 'heart', name: 'Trái tim', price: 500, tex: 'px_heart', tint: [0xff3b4e, 0xff6f86, 0xc81e3a] }
+  { id: 'conf', name: 'Hoa giấy', price: 0, tex: 'conf', frame: ['c0', 'c1', 'c2', 'c3', 'c4'], n: 14,
+    cfg: { speed: { min: 50, max: 120 }, angle: { min: 200, max: 340 }, gravityY: 260, rotate: { min: 0, max: 360 }, lifespan: 900, scale: 1.8 } },
+  { id: 'snow', name: 'Bông tuyết', price: 120, tex: 'px_star', tint: [0x62b6e0, 0x9fd8ff, 0x3aa8e0], n: 12,
+    cfg: { speed: { min: 15, max: 45 }, gravityY: 25, lifespan: 1100, scale: { start: 1.8, end: 0.6 }, alpha: { start: 1, end: 0 }, rotate: { min: -90, max: 90 } } },
+  { id: 'star', name: 'Sao vàng', price: 220, tex: 'px_star', tint: [0xf6c945, 0xffb13b], n: 12,
+    cfg: { speed: { min: 70, max: 140 }, lifespan: 500, scale: { start: 2.6, end: 0 } } },
+  { id: 'fire', name: 'Pháo hoa', price: 350, tex: 'flake', tint: [0xff3b4e, 0xffb13b, 0xf6c945], n: 20,
+    cfg: { speed: { min: 86, max: 96 }, gravityY: 140, lifespan: 850, scale: { start: 2.4, end: 0.8 }, alpha: { start: 1, end: 0.3 } },
+    pop: { tint: [0xc38bff, 0x62b6e0, 0x7be08f], n: 14, delay: 200, cfg: { speed: { min: 46, max: 54 }, gravityY: 90, lifespan: 650, scale: { start: 2, end: 0.4 } } } },
+  { id: 'heart', name: 'Trái tim', price: 500, tex: 'px_heart', tint: [0xff3b4e, 0xff6f86, 0xc81e3a], n: 9,
+    cfg: { speedY: { min: -70, max: -25 }, speedX: { min: -45, max: 45 }, lifespan: 1000, scale: { start: 1.8, end: 0.8 }, alpha: { start: 1, end: 0 } } }
 ];
-// particle config for a cosmetic (frame list for confetti, tint list otherwise)
+// particle colours for a cosmetic (frame list for confetti, tint list otherwise)
 const cosLook = c => c.frame ? { frame: c.frame } : { tint: c.tint };
 
 const GIFT_CAP = 10;          // most gifts a single pickup can pay out (combo x bonuses)

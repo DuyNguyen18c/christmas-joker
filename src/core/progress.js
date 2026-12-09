@@ -43,7 +43,7 @@ const Prog = {
   clv(id) { return parseInt(store.get('cj_cl_' + id, '0'), 10) || 0; },
   charUp(id) {
     const l = this.clv(id);
-    if (!CHAR_UP[id] || l >= CHAR_MAX || !this.spend(charUpCost(id, l + 1))) return false;
+    if (!CHAR_UP[id] || l >= CHAR_MAX || this.owned().indexOf(id) < 0 || !this.spend(charUpCost(id, l + 1))) return false;
     store.set('cj_cl_' + id, String(l + 1)); return true;
   },
   cosOwned() { try { const a = JSON.parse(store.get('cj_cos', '[]')); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
