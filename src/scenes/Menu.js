@@ -30,18 +30,10 @@ class Menu extends Phaser.Scene {
     const unlocked = Prog.endless();
 
     // ---- scenery (back to front)
-    this.add.rectangle(0, 0, W, H, 0x1b1d52).setOrigin(0);
-    this.art('sky', W / 2, 0, W + 8, 0).setOrigin(0.5, 0).setDisplaySize(W + 8, 162);
-    this.art('mountains', W / 2, 126, W + 10, 1);
-    this.art('forest', W / 2, 150, W + 12, 2);
-    this.add.rectangle(0, 176, W, H - 176, 0xc9d0f0).setOrigin(0).setDepth(2);
-    this.art('slope', W / 2, 172, W + 16, 3).setOrigin(0.5, 0).setDisplaySize(W + 16, 150);
-    this.add.rectangle(0, 318, W, H - 318, 0xb9c1ea).setOrigin(0).setDepth(3);
-    this.art('xtree', 30, 158, 34, 4);
-    this.art('cabin', 178, 170, 64, 4);
-    this.art('flag', 18, 188, 18, 5);
-    this.art('flag', 172, 232, 15, 5);
-    this.art('snowman', 196, 222, 28, 6);
+    this.add.image(W / 2, H / 2, 'menu_bg').setDisplaySize(W, H).setDepth(0);
+    // chimney smoke over the cabin
+    this.add.particles(188, 150, 'flake', { speedY: { min: -12, max: -7 }, speedX: { min: -3, max: 2 }, lifespan: 2400,
+      frequency: 320, scale: { start: 1.2, end: 3 }, alpha: { start: 0.6, end: 0 }, tint: 0xe8e6f6 }).setDepth(1);
     snowfall(this, 7);
 
     // ---- the rider carving down the slope, with snow spray
@@ -53,15 +45,6 @@ class Menu extends Phaser.Scene {
       speedX: { min: -60, max: -20 }, speedY: { min: -40, max: 0 }, lifespan: 700, frequency: 45,
       scale: { start: 2, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xffffff, 0xe6ebfa]
     }).setDepth(9);
-
-    // ---- foreground
-    this.art('mound', 24, 300, 70, 11);
-    this.art('gift', 15, 286, 26, 12);
-    this.art('pine', 206, 296, 34, 12);
-    this.art('pine', 8, 352, 30, 12);
-    this.art('mound', 40, 380, 100, 13);
-    this.art('mound', 182, 376, 90, 13).setFlipX(true);
-    this.art('rocks', 108, 382, 60, 13);
 
     // ---- logo
     const logo = this.art('logo', W / 2, 92, 150, 15);

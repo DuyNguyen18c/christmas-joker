@@ -8,6 +8,7 @@ class Boot extends Phaser.Scene {
     this.load.on('progress', p => { if (bar) bar.style.width = (30 + 70 * p) + '%'; });
     this.load.atlas('atlas', asset('assets/atlas.png'), asset('assets/atlas.json'));
     this.load.atlas('menu', asset('assets/menu.png'), asset('assets/menu.json'));     // title-screen art
+    this.load.image('menu_bg', asset('assets/menu_bg.jpg'));
   }
   create() {
     // Expose each atlas frame as its own texture key (env_pine0, por_smug, ...) so the
