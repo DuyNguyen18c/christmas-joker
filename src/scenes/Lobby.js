@@ -82,9 +82,11 @@ class Lobby extends Phaser.Scene {
       const can = Prog.wallet() >= ch.price;
       this.btns.push(button(this, W - 54, 263, 'MUA ' + ch.price, () => this.buy(ch), { w: 84, h: 16, fill: can ? PAL.G : PAL.x, depth: 50 }));
     }
-    const run = button(this, W / 2 + 26, 328, 'CHẠY!', () => this.run(), { w: 130, h: 30, scale: 2, fill: PAL.G });
+    const run = button(this, 165, 328, 'CHẠY!', () => this.run(), { w: 88, h: 30, scale: 2, fill: own ? PAL.G : PAL.x });
     this.btns.push(run);
-    this.btns.push(button(this, 34, 328, 'MENU', () => this.scene.start('Menu'), { w: 52, h: 22, fill: PAL.x }));
+    this.btns.push(button(this, 23, 328, 'MENU', () => this.scene.start('Menu'), { w: 36, h: 22, fill: PAL.x }));
+    this.btns.push(button(this, 81, 328, 'NÂNG CẤP', () => this.scene.start('Shop', { tab: 'char', char: ch.id }),
+      { w: 68, h: 22, fill: PAL.p, color: 'gold' }));
     if (!own && Prog.trialAvailable(ch.id)) {
       this.btns.push(button(this, W / 2, 362, 'THỬ ' + ch.name.toUpperCase() + ' 1 LƯỢT', () => {
         Prog.useTrial(ch.id);
@@ -110,5 +112,13 @@ class Lobby extends Phaser.Scene {
     }
   }
 
-  run() { this.scene.start('Game', { endless: true }); }
+  run() {
+    // only an owned character can run (a locked one can use its one free trial instead)
+    if (Prog.owned().indexOf(this.cells[this.cur].ch.id) < 0) {
+      Snd.sfx('bump');
+      popText(this, W / 2, 248, 'Mua nhân vật này trước đã!', { size: 12, color: FONT_COLORS.red, hold: 800 });
+      return;
+    }
+    this.scene.start('Game', { endless: true });
+  }
 }

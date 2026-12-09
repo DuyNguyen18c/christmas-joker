@@ -113,13 +113,15 @@ Object.assign(Game.prototype, {
 
   applyPower(type) {
     if (this.over) return;
-    const P = POWERS[type];
+    const P = POWERS[type], boost = this.cardBoost;
+    this.cardBoost = false;
     Snd.sfx('pw_' + type);
     if (type === 'shield') { this.addShield(); return; }
     this.pop(P.name, { size: 16, color: P.color, sw: 4, hold: 700 });
     if (type === 'life') { this.flyHeart(); return; }
     this.endPower();
-    this.power = { type, t: P.dur, dur: P.dur };
+    const dur = P.dur * (this.powMul || 1) * (boost ? 1.25 : 1);
+    this.power = { type, t: dur, dur };
     this.headIcon.setTexture(POWER_ICON[type]).setVisible(true).setScale(0);
     this.tweens.add({ targets: this.headIcon, scale: 1, duration: 200, ease: 'Back.easeOut' });
     this.pslotIcon.setTexture(POWER_ICON[type]);

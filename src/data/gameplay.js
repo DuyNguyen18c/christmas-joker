@@ -68,13 +68,13 @@ const BODY = {
   ]
 };
 const CHARS = [
-  { id: 'joker', name: 'Joker', price: 0, ab: 'Không có năng lực đặc biệt. Nhân vật khởi đầu.' },
+  { id: 'joker', name: 'Joker', price: 0, every: 14, skill: 'card', ab: 'Mỗi 14 quà: rút LÁ BÀI JOKER, nhận ngẫu nhiên 1 phép (nam châm, chậm lại, x2 quà, khiên hoặc mạng).' },
   { id: 'elf', name: 'Yêu tinh', price: 40, every: 10, skill: 'vacuum', ab: 'Mỗi 10 quà: HÚT BỤI 5 giây, tự hút quà xung quanh.' },
   { id: 'penguin', name: 'Chim cánh cụt', price: 90, every: 10, skill: 'shield', ab: 'Mỗi 10 quà: +1 KHIÊN (giữ tối đa 2).' },
   { id: 'bear', name: 'Gấu trắng', price: 150, ab: 'Trâu bò: bắt đầu với 5 mạng, nhưng trượt chậm hơn 8%.' },
   { id: 'santa', name: 'Ông già Noel', price: 220, ab: 'Hộp quà vàng xuất hiện gấp đôi, mỗi hộp kèm +10 quà.' },
   { id: 'snowman', name: 'Người tuyết', price: 300, every: 12, skill: 'snowball', ab: 'Mỗi 12 quà: LĂN CẦU TUYẾT 3 giây, tông vỡ mọi thứ (+1 quà). Cú va đầu tiên chỉ làm rơi mũ.' },
-  { id: 'daica', name: 'Đại ca', price: 420, ab: 'SUÝT HẸO dễ gấp đôi, mỗi lần +5 quà. Cứ 3 lần SUÝT HẸO: +1 khiên (tối đa 2).' },
+  { id: 'daica', name: 'Trường Con', price: 420, ab: 'SUÝT HẸO dễ gấp đôi, mỗi lần +5 quà. Cứ 3 lần SUÝT HẸO: +1 khiên (tối đa 2).' },
   { id: 'reindeer', name: 'Tuần lộc', price: 580, ab: 'Vuốt LÊN để nhảy qua mọi thứ (hồi 4 giây). Nhảy qua chướng ngại +15 m, giây chót +30 m.' },
   { id: 'gold', name: 'Người bánh gừng', price: 780, ab: 'Combo tối đa x8. Va chạm chỉ tụt 2 bậc combo.' },
   { id: 'shadow', name: 'Krampus', price: 1200, every: 15, skill: 'ghost', ab: 'Bắt đầu với 1 khiên. Mỗi 15 quà: BÓNG MA 5 giây (xuyên mọi thứ, tốc độ x1,6, tự hút quà, quà x2).' }
@@ -83,7 +83,8 @@ const bob = rows => ['................'].concat(rows.slice(0, 20), rows.slice(21
 CHARS.forEach(ch => {
   if (ch.id === 'joker') return;
   const f0 = ch.map ? recolor(SPR.joker0, ch.map) : BODY[ch.id].concat(BOARD);
-  const f1 = ch.map ? recolor(SPR.joker1, ch.map) : bob(f0);
+  // 2nd frame: body bobs 1 px and the board lights swap, so every board blinks like Joker's
+  const f1 = ch.map ? recolor(SPR.joker1, ch.map) : bob(f0).map(r => r === BOARD[1] ? 'rYrYrYrYrYrYrYrY' : r);
   SPR['joker0_' + ch.id] = f0; SPR['joker1_' + ch.id] = f1;
 });
 const charSuf = ch => (!ch || ch.id === 'joker') ? '' : '_' + ch.id;
@@ -126,6 +127,56 @@ const POWERS = {
   double: { name: 'NHÂN ĐÔI QUÀ!', dur: 10, color: '#f6c945' },
   life:   { name: '+1 MẠNG!', dur: 0, color: '#7be08f' }
 };
+
+// endless-mode shop: permanent upgrades (levels) and one-run items (stock, used at the next run)
+const UPGRADES = [
+  { id: 'pow', name: 'Phép bền lâu', icon: 'ic_q', costs: [60, 120, 200, 320, 480], fx: l => 'Phép kéo dài +' + 20 * l + '%' },
+  { id: 'skill', name: 'Nạp chiêu nhanh', icon: 'ic_slow', costs: [100, 240, 450], fx: l => 'Chiêu cần ít hơn ' + l + ' quà' },
+  { id: 'luck', name: 'Quà may mắn', icon: 'gift0', costs: [80, 160, 260, 380, 520], fx: l => l * 6 + '% quà được nhân đôi' },
+  { id: 'life', name: 'Mạng thêm', icon: 'heart', costs: [400, 900], fx: l => 'Vào lượt với +' + l + ' mạng' }
+];
+const ITEMS = [
+  { id: 'shield', name: 'Khiên khởi đầu', icon: 'ic_shield', price: 40, desc: 'Vào lượt với 1 khiên' },
+  { id: 'magnet', name: 'Nam châm khởi đầu', icon: 'ic_magnet', price: 30, desc: 'Bật nam châm khi xuất phát' },
+  { id: 'revive', name: 'Hồi sinh', icon: 'heart', price: 120, desc: 'Hết mạng thì sống lại 1 lần' }
+];
+const ITEM_MAX = 3;
+// per-character upgrades: 10 levels each; cost of level k (1..10) = base × 1.3^(k-1)
+const CHAR_MAX = 10;
+const CHAR_UP = {
+  joker:    { base: 30,  fx: L => 'Rút bài mỗi ' + (14 - Math.floor(L / 2)) + ' quà' + (L >= 5 ? ' · phép +25%' : '') + (L >= 10 ? ' · rút 2 lá' : '') },
+  elf:      { base: 30,  fx: L => 'HÚT BỤI ' + (5 + 0.4 * L).toFixed(1).replace('.0', '') + ' giây' },
+  penguin:  { base: 30,  fx: L => 'Khiên vỡ +' + 2 * L + ' quà' + (L >= 5 ? ' · vào lượt có khiên' : '') },
+  bear:     { base: 30,  fx: L => 'Chậm hơn ' + (8 - 0.8 * L).toFixed(1).replace('.0', '') + '%' },
+  santa:    { base: 40,  fx: L => 'Hộp vàng +' + (10 + 2 * L) + ' quà' },
+  snowman:  { base: 50,  fx: L => 'CẦU TUYẾT ' + (3 + 0.3 * L).toFixed(1).replace('.0', '') + ' giây' },
+  daica:    { base: 60,  fx: L => 'SUÝT HẸO +' + (5 + L) + ' quà' },
+  reindeer: { base: 90,  fx: L => 'Hồi nhảy ' + (4 - 0.25 * L).toFixed(2).replace(/\.?0+$/, '') + ' giây' },
+  gold:     { base: 120, fx: L => 'Combo tối đa x' + (8 + Math.floor(L / 4)) + (L >= 6 ? ' · va chạm tụt 1 bậc' : '') },
+  shadow:   { base: 180, fx: L => 'BÓNG MA ' + (5 + 0.3 * L).toFixed(1).replace('.0', '') + ' giây' }
+};
+const charUpCost = (id, k) => Math.round(CHAR_UP[id].base * Math.pow(1.3, k - 1) / 5) * 5;
+
+// cosmetics: a snow-spray trail and a gift-pickup burst (looks only)
+const TRAILS = [
+  { id: 'snow', name: 'Tuyết', price: 0, tex: 'flake', tint: [0xffffff] },
+  { id: 'ice', name: 'Băng xanh', price: 150, tex: 'px_star', tint: [0x3aa8e0, 0x62b6e0, 0x1f7fc0] },
+  { id: 'candy', name: 'Kẹo gậy', price: 250, tex: 'flake', tint: [0xff3b4e, 0xc81e3a, 0xff8fa0] },
+  { id: 'gold', name: 'Kim tuyến', price: 350, tex: 'px_star', tint: [0xf6c945, 0xffb13b, 0xe08a1e] },
+  { id: 'rainbow', name: 'Cầu vồng', price: 500, tex: 'flake', tint: [0xff3b4e, 0xffb13b, 0xf6c945, 0x7be08f, 0x62b6e0, 0xc38bff] },
+  { id: 'heart', name: 'Trái tim', price: 700, tex: 'px_heart', tint: [0xff3b4e, 0xff8fa0] }
+];
+const BURSTS = [
+  { id: 'conf', name: 'Hoa giấy', price: 0, tex: 'conf', frame: ['c1', 'c4', 'c2'] },
+  { id: 'snow', name: 'Bông tuyết', price: 120, tex: 'px_star', tint: [0x62b6e0, 0x9fd8ff, 0x3aa8e0] },
+  { id: 'star', name: 'Sao vàng', price: 220, tex: 'px_star', tint: [0xf6c945, 0xffb13b] },
+  { id: 'fire', name: 'Pháo hoa', price: 350, tex: 'flake', tint: [0xff3b4e, 0xffb13b, 0xf6c945, 0xffffff] },
+  { id: 'heart', name: 'Trái tim', price: 500, tex: 'px_heart', tint: [0xff3b4e, 0xff6f86, 0xc81e3a] }
+];
+// particle config for a cosmetic (frame list for confetti, tint list otherwise)
+const cosLook = c => c.frame ? { frame: c.frame } : { tint: c.tint };
+
+const GIFT_CAP = 10;          // most gifts a single pickup can pay out (combo x bonuses)
 
 const OUTLINED = ['ic_magnet', 'ic_slow', 'ic_x2', 'ic_shield', 'ic_q', 'ball', 'giftY0', 'giftY1', ...Object.keys(SPR).filter(k => k.indexOf('joker') === 0 && k.indexOf('_') > 0), 'joker0', 'joker1', 'tree', 'snowman', 'rock', 'bomb0', 'bomb1', 'gift0', 'gift1',
   'giftP0', 'giftP1', 'giftG0', 'giftG1', 'minitree'];

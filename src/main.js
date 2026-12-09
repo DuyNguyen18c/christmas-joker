@@ -1,5 +1,5 @@
 // ================================================================ BOOT THE GAME
-const SCENES = [Boot, Menu, Story, Lobby, Game, Pause, Over, EndOver, Win, Secret];
+const SCENES = [Boot, Menu, Story, Lobby, Shop, Game, Pause, Over, EndOver, Win, Secret];
 // every scene looks at the 216×384 world through a camera zoomed to the render scale
 SCENES.forEach(C => {
   const create = C.prototype.create;

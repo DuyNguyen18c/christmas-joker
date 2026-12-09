@@ -60,6 +60,16 @@ Object.assign(Game.prototype, {
     const label = vtxt(this, 0, -33, 'CHẶNG ' + (this.endless ? this.stage + 1 : i + 1) + ' · ' + S.name, { px: 8, color: FONT_COLORS.gold, stroke: null });
     c.add([g, label]);
     this.gate = { c, stage: i, applied: false };
+    // keep the gate readable: no obstacles or gifts in the ~100 px before it, and the next row well after it
+    const SAFE = ['deco', 'edge', 'prop', 'mark'];
+    let lastSeen = -1e9;                       // things already on screen push the gate further down
+    this.active.forEach(o => { if (o && SAFE.indexOf(o.kind) < 0 && o.y <= H) lastSeen = Math.max(lastSeen, o.y); });
+    c.y = Math.max(c.y, lastSeen + 100);
+    for (let k = this.active.length - 1; k >= 0; k--) {   // not yet visible and too close: drop them
+      const o = this.active[k];
+      if (o && SAFE.indexOf(o.kind) < 0 && o.y > H && o.y > c.y - 100) this.recycleAt(k);
+    }
+    this.nextRow = Math.max(this.nextRow, this.dist + (c.y - (H + 20)) + 100);
   },
 
   applyStage(i) {

@@ -19,7 +19,7 @@ function button(scene, x, y, label, cb, opts = {}) {
   const L = label.toUpperCase();
   const vn = /[^\x20-\x7E]/.test(label);
   const sh = vn ? null : scene.add.bitmapText(s, s, 'f_dark', L).setScale(s).setOrigin(0.5);
-  const t = vn ? vtxt(scene, 0, 0, label, { size: 9 + s * 3, color: FONT_COLORS[opts.color || 'white'] })
+  const t = vn ? vtxt(scene, 0, 0, label, { size: opts.size || 9 + s * 3, color: FONT_COLORS[opts.color || 'white'] })
     : scene.add.bitmapText(0, 0, 'f_' + (opts.color || 'white'), L).setScale(s).setOrigin(0.5);
   const draw = pressed => {
     const oy = pressed ? 2 : 0;

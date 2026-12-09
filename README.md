@@ -13,12 +13,10 @@ js/game.min.js                ← code game đã gộp + nén (build tạo ra)
 lib/phaser.min.js             ← Phaser 3.90 bản rút gọn (chỉ phần game dùng)
 assets/
   atlas.png, atlas.json       ← toàn bộ hình cảnh vật + chân dung gộp 1 file (build tạo ra từ art/)
-  menu.png, menu.json         ← ảnh màn hình chờ gộp 1 file (bảng 256 màu cho nhẹ)
   reveal.jpg                  ← ảnh bí mật trong cuộn giấy (chỉ tải khi sắp cần)
 art/                          ← ảnh gốc để chỉnh sửa
   env/        cây thông, vách tuyết, đèn, cờ, hàng rào… (tên có đuôi "s" = bản nhỏ dùng trên đường trượt)
   portraits/  angry, smug, sly, sad, laugh — chân dung trong màn thoại (~128×85, nền trong suốt)
-  menu/       ảnh màn hình chờ, cắt từ art/source/menu-sheet.png bằng tools/cut_menu_assets.py
 src/                          ← mã nguồn
   core/     config (hằng số, lời thoại), font pixel, âm thanh, tạo texture, lưu tiến trình
   data/     sprite pixel, nhân vật, nhiệm vụ, chặng, chướng ngại

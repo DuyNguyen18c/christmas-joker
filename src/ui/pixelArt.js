@@ -38,6 +38,29 @@ const PX = {
       if (cap) { const peakDist = Math.min(...pts.map(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) * 0.2)); if (peakDist < 7) PX.P(c, cap, x, y, 1, 3 - Math.floor(peakDist / 3)); }
     }
   },
+  // a range of pixel peaks: each peak is [x, topY, slope]; moonlight from the right gives a lit
+  // right face and a shaded left face split by a jagged ridge line, snow caps with ragged edges
+  peaks(c, list, col, bottom, seed) {
+    const r = seeded(seed), jag = [];
+    for (let x = 0; x < W + 1; x++) jag.push(x % 3 === 0 ? ((r() * 3) | 0) - 1 : null);
+    for (let x = 0; x < W; x++) if (jag[x] === null) jag[x] = jag[x - 1];
+    for (let x = 0; x < W; x++) {
+      let top = bottom, own = null;
+      list.forEach(m => { const y = Math.round(m[1] + Math.abs(x - m[0]) * m[2]) + jag[x]; if (y < top) { top = y; own = m; } });
+      if (!own) continue;
+      const snowLine = own[1] + Math.round((bottom - own[1]) * 0.28) + ((x * 7 + seed) % 5 === 0 ? 2 : (x * 3) % 4 === 0 ? -1 : 0);
+      for (let y = Math.max(0, top); y < bottom; y++) {
+        const ridge = own[0] + Math.round(Math.sin(y * 0.45 + own[0]) * 1.5) + ((y - own[1]) >> 3);
+        const lit = x >= ridge;
+        let c2 = lit ? col.lit : col.dark;
+        if (y < snowLine) c2 = lit ? col.snow : col.snowDark;
+        else if (y < snowLine + 3 && (x + y) % 2 === 0) c2 = lit ? col.snowDark : col.dark;   // dithered snow edge
+        else if (y > bottom - 10 && (x + y) % 2 === 0) c2 = col.fog;                         // haze at the foot
+        PX.P(c, c2, x, y);
+      }
+      PX.P(c, col.edge, x, top);                                                             // crisp silhouette
+    }
+  },
   pine(c, x, y, h, dk, lt, snow) {
     for (let row = 0; row < h; row++) {
       const w = 1 + Math.floor(row * 9 / h) * 2 + (row % 4 === 3 ? -2 : 0);
@@ -63,11 +86,13 @@ function paintNightSky(c) {
 // mountains + snow field; night = moonlit lavender snow instead of white
 function paintMountains(c, baseY, night) {
   const b = baseY;
-  PX.ridge(c, [[0, b + 40], [30, b + 10], [60, b + 34], [100, b - 4], [140, b + 30], [178, b + 6], [216, b + 36]], '#4b2d78', '#40266a', night ? '#a99cd6' : '#e6dcf6', H);
-  PX.ridge(c, [[0, b + 70], [40, b + 46], [80, b + 74], [120, b + 48], [170, b + 76], [200, b + 56], [216, b + 64]], night ? '#1f4a3e' : '#2c5a4a', night ? '#173a30' : '#244e40', night ? '#c9c2ea' : '#eef5fd', H);
+  PX.peaks(c, [[22, b - 2, 0.9], [74, b + 14, 1.1], [128, b - 14, 0.85], [190, b + 2, 0.95], [236, b + 18, 1]],
+    { lit: '#7a6fb8', dark: '#5f5499', snow: '#d9d4f4', snowDark: '#a9a2da', fog: '#8f86c4', edge: '#4e4588' }, b + 60, 3);
+  PX.peaks(c, [[-6, b + 24, 0.8], [52, b + 30, 0.9], [102, b + 22, 1.05], [160, b + 34, 0.9], [214, b + 20, 0.85]],
+    { lit: '#5a3f96', dark: '#3f2a72', snow: night ? '#c9c2ea' : '#f4f6ff', snowDark: night ? '#9a92cc' : '#bdb8ea', fog: '#4c3484', edge: '#2a1b52' }, b + 78, 8);
   // pine silhouettes on the green ridge
   const r = seeded(5);
-  for (let i = 0; i < 9; i++) { const x = 8 + i * 25 + ((r() * 8) | 0); PX.pine(c, x, b + 62 + ((r() * 8) | 0), 12 + ((r() * 6) | 0), night ? '#0f2a22' : '#173a30', night ? '#173a30' : '#1f4a3e', night ? '#a99cd6' : '#dfe8f5'); }
+  for (let i = 0; i < 14; i++) { const x = 4 + i * 16 + ((r() * 8) | 0); PX.pine(c, x, b + 64 + ((r() * 6) | 0), 12 + ((r() * 6) | 0), night ? '#0f2a22' : '#173a30', night ? '#173a30' : '#1f4a3e', night ? '#a99cd6' : '#dfe8f5'); }
   const top = b + 82;
   if (!night) {
     PX.bands(c, ['#dfe8f5', '#eaf1fa', '#f2f7fd', '#eef5fd'], top, H - top);
@@ -84,7 +109,8 @@ function paintVillage(c) {
   PX.stars(c, 80, 150, 21);
   PX.moon(c, 40, 40, 10, '#100a22');
   // distant mountains
-  PX.ridge(c, [[0, 176], [30, 150], [62, 170], [104, 136], [150, 168], [186, 146], [216, 166]], '#3a2a66', '#33245c', '#cfd6f2', 205);
+  PX.peaks(c, [[14, 132, 0.9], [70, 146, 1.1], [120, 118, 0.85], [182, 136, 0.95]],
+    { lit: '#4a3a82', dark: '#33266a', snow: '#cfd6f2', snowDark: '#8f96cc', fog: '#2c2060', edge: '#1d1442' }, 205, 5);
   // back pines (cool, moonlit)
   const r = seeded(9);
   for (let i = 0; i < 10; i++) PX.pine(c, 6 + i * 22 + ((r() * 8) | 0), 160 + ((r() * 14) | 0), 18 + ((r() * 10) | 0), '#1c3640', '#244652', '#9aa4d8');

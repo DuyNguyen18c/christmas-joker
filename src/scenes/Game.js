@@ -19,13 +19,26 @@ class Game extends Phaser.Scene {
       combo: 0, mult: 1, maxMult: 1, power: null, stage: 0, near: 0, myst: 0, cleanStart: 0, cleanBest: 0,
       recordFlag: null, recordWarned: false, newRecord: false, missionTick: 0, popY: 0,
       earned: 0, shields: id === 'shadow' ? 1 : 0, hatFree: id === 'snowman', abCount: 0, ab: null,
-      jumpT: 0, jumpCd: 0,
+      jumpT: 0, jumpCd: 0, cardBoost: false,
       // the Scene object is reused between runs: clear references to last run's (destroyed) objects
       glow: null, feverTrail: null, curTint: 0xffffff, laneTween: null, tiltTween: null,
       abBar: null, abLbl: null, comboTxt: null, pbFill: null, pbMark: null, hudGift: null, pslot: null
     });
-    this.maxCombo = id === 'gold' ? 8 : 5;
-    this.charSpeed = id === 'bear' ? 0.92 : 1;
+    // per-character upgrade level (endless, own character only — trials play at level 0)
+    const L = this.cl = this.endless && !this.trial ? Prog.clv(id) : 0;
+    this.maxCombo = id === 'gold' ? 8 + Math.floor(L / 4) : 5;
+    this.comboStep = 5;
+    this.charSpeed = id === 'bear' ? 1 - (0.08 - 0.008 * L) : 1;
+    // shop: permanent upgrades + one-run items (endless only; items are spent here, at the start)
+    const up = k => this.endless ? Prog.lv(k) : 0;
+    this.every = this.ch.every ? Math.max(4, this.ch.every - up('skill') - (id === 'joker' ? Math.floor(L / 2) : 0)) : 0;
+    this.powMul = 1 + 0.2 * up('pow');
+    this.luck = 0.06 * up('luck');
+    this.lives = Math.min(5, this.lives + up('life'));
+    this.items = {};
+    if (this.endless && !this.trial) ITEMS.forEach(it => { this.items[it.id] = Prog.useItem(it.id); });
+    if (this.items.shield) this.shields = Math.min(2, this.shields + 1);
+    if (id === 'penguin' && L >= 5) this.shields = Math.min(2, this.shields + 1);
     this.bestM = this.endless && !this.trial ? Prog.best().m : 0;
     // missions for THIS run = the 3 active when it starts; a finished one is replaced by a new one
     // only from the next run, so no chain of completions in a single run
@@ -45,10 +58,18 @@ class Game extends Phaser.Scene {
     this.tweens.add({ targets: [this.ring, this.ring2], alpha: { from: 1, to: 0.7 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.bigBall = this.add.image(LANES[1], this.hero ? PY - 8 : PY + 2, 'ball').setScale(this.hero ? 3 : 2.2).setDepth(54).setVisible(false);
     this.cdG = this.add.graphics().setDepth(44);
+    const trail = Prog.equipped('trail'), burst = Prog.equipped('burst');
     this.spray = this.add.particles(0, 0, 'flake', {
       speedY: { min: -100, max: -40 }, speedX: { min: -35, max: 35 }, lifespan: { min: 250, max: 450 },
       scale: { start: 1, end: 0 }, alpha: { start: 1, end: 0 }, frequency: 30, quantity: 1
     }).setDepth(46);
+    // cosmetic trail (shop): a ribbon of coloured particles streaming behind the board
+    this.trailFx = trail.id === 'snow' ? null : this.add.particles(0, 0, trail.tex, Object.assign({
+      speedY: { min: -70, max: -35 }, speedX: { min: -12, max: 12 }, lifespan: { min: 550, max: 850 },
+      scale: { start: 1.8, end: 0.3 }, alpha: { start: 1, end: 0.2 }, frequency: 35, quantity: 1
+    }, cosLook(trail))).setDepth(45);
+    if (this.trailFx) this.trailFx.startFollow(this.player, 0, this.hero ? -3 : 11);
+    this.pickFx = this.add.particles(0, 0, burst.tex, Object.assign({ speed: { min: 40, max: 115 }, lifespan: 650, scale: { start: burst.id === 'conf' ? 1.6 : 2.2, end: 0 }, emitting: false }, cosLook(burst))).setDepth(70);
     this.spray.startFollow(this.player, 0, this.hero ? -3 : 11);
     this.speedLines = snowfall(this, 60, true);
     this.speedLines.stop();
@@ -90,6 +111,7 @@ class Game extends Phaser.Scene {
       r.setText('ĐI NÀO!').setColor(FONT_COLORS.green);
       Snd.sfx('go');
       this.started = true;
+      if (this.items.magnet) { this.items.magnet = false; this.time.delayedCall(250, () => this.applyPower('magnet')); }
       this.speedLines.start();
       Snd.startMusic(false);
       this.tweens.add({ targets: r, alpha: 0, y: '-=24', duration: 500, delay: 300, onComplete: () => r.destroy() });
@@ -155,9 +177,9 @@ class Game extends Phaser.Scene {
       }
       if (this.abBar) {
         let f;
-        if (this.ch.id === 'reindeer') f = this.jumpCd > 0 ? 1 - this.jumpCd / 4 : 1;
+        if (this.ch.id === 'reindeer') f = this.jumpCd > 0 ? 1 - this.jumpCd / (4 - 0.25 * this.cl) : 1;
         else if (this.ab) f = this.ab.t / this.ab.dur;
-        else f = this.abCount / this.ch.every;
+        else f = this.abCount / this.every;
         this.abBar.setScale(clamp(f, 0, 1), 1);
         this.abBar.setFillStyle(this.ab ? hex(PAL.y) : (f >= 1 ? hex(PAL.l) : hex('#4f9a5f')));
       }
@@ -244,7 +266,7 @@ class Game extends Phaser.Scene {
   jump() {
     if (this.ch.id !== 'reindeer' || this.over || this.paused || !this.started) return;
     if (this.jumpCd > 0 || this.jumpT > 0) { Snd.sfx('bump'); return; }
-    this.jumpT = 0.7; this.jumpCd = 4;
+    this.jumpT = 0.7; this.jumpCd = 4 - 0.25 * this.cl;
     Snd.sfx('jump');
     // obstacles about to hit right now -> a perfect jump
     this.active.forEach(o => {
@@ -351,11 +373,12 @@ class Game extends Phaser.Scene {
       if (d > 0.15) types.push('bomb');
       if (d > 0.5) types.push('bomb', 'bomb');
     }
+    let ball = null;
     blocked.forEach(l => {
       let k = pick(types);
       if (k === 'ball' && n !== 1) k = 'snowman';
       const o = this.getObj(k, LANES[l], y);
-      if (k === 'ball') o.target = pick([l - 1, l + 1].filter(x => x >= 0 && x < 3));
+      if (k === 'ball') { o.target = pick([l - 1, l + 1].filter(x => x >= 0 && x < 3)); ball = o; }
     });
 
     const giftP = this.endless ? 0.58 : (this.fever ? 0.8 : 0.62);
@@ -365,6 +388,12 @@ class Game extends Phaser.Scene {
       const others = free.filter(l => l !== this.lastGiftLane);
       const pl = risky.length && Math.random() < 0.6 ? risky : (others.length ? others : free);
       rowGift = pick(pl);
+      // a rolling snowball must not roll into this row's gift: steer it (or the gift) apart
+      if (ball && ball.target === rowGift) {
+        const from = LANES.indexOf(ball.x), other = [from - 1, from + 1].find(x => x >= 0 && x < 3 && x !== rowGift);
+        if (other !== undefined) ball.target = other;
+        else rowGift = free.find(l => l !== rowGift && l !== ball.target);
+      }
       this.spawnGift(rowGift, y);
       this.lastGiftLane = rowGift;
     }
@@ -405,7 +434,7 @@ class Game extends Phaser.Scene {
 
   collect(o, i) {
     if (this.endless) { this.collectEndless(o, i); return; }
-    this.sparkle.explode(this.fever ? 22 : 12, o.x, o.y);
+    this.pickFx.explode(this.fever ? 24 : 16, o.x, o.y);
     this.flyGift(o.texture.key, o.x, o.y);
     this.recycleAt(i);
     this.gifts++;
@@ -469,7 +498,8 @@ class Game extends Phaser.Scene {
 
   // ---------------------------------------------------- endless economy & abilities
   giftMul() {
-    return (this.power && this.power.type === 'double' ? 2 : 1) * (this.ab && this.ab.type === 'ghost' ? 2 : 1);
+    // NHÂN ĐÔI and Krampus' ghost are both "x2": they don't stack with each other
+    return (this.power && this.power.type === 'double') || (this.ab && this.ab.type === 'ghost') ? 2 : 1;
   }
 
   earn(n, x, y) {
@@ -485,17 +515,17 @@ class Game extends Phaser.Scene {
 
   collectEndless(o, i) {
     const myst = o.kind === 'mystery';
-    this.sparkle.explode(myst ? 30 : 12, o.x, o.y);
+    this.pickFx.explode(myst ? 30 : 16, o.x, o.y);
     if (!myst) this.flyGift(o.texture.key, o.x, o.y);
     this.recycleAt(i);
     if (myst) {
       this.myst++;
-      if (this.ch.id === 'santa') this.earn(10, this.player.x, PY - 30);
+      if (this.ch.id === 'santa') this.earn(10 + 2 * this.cl, this.player.x, PY - 30);
       this.givePower();
       return;
     }
     this.gifts++; this.combo++;
-    const nm = Math.min(this.maxCombo, 1 + Math.floor(this.combo / 5));
+    const nm = Math.min(this.maxCombo, 1 + Math.floor(this.combo / this.comboStep));
     if (nm > this.mult) {
       this.mult = nm; this.maxMult = Math.max(this.maxMult, nm);
       Snd.sfx('fever');
@@ -503,10 +533,16 @@ class Game extends Phaser.Scene {
       this.tweens.add({ targets: this.comboTxt.both(), scale: 2, duration: 120, yoyo: true });
       if (nm >= 5) this.setOnFire(true);
     } else this.giftChime();
-    this.earn(this.mult * this.giftMul(), this.player.x, PY - 18);
-    if (this.ch.every) {
+    let n = this.mult * this.giftMul();
+    if (this.luck && Math.random() < this.luck) {
+      n *= 2;
+      popText(this, this.player.x, PY - 36, 'MAY MẮN x2', { size: 9, color: FONT_COLORS.gold, hold: 350, depth: 120 });
+    }
+    n = Math.min(GIFT_CAP, n);                     // one gift never pays more than this
+    this.earn(n, this.player.x, PY - 18);
+    if (this.every && !this.ab) {                  // the skill meter doesn't charge while a skill is running
       this.abCount++;
-      if (this.abCount >= this.ch.every) { this.abCount = 0; this.useSkill(); }
+      if (this.abCount >= this.every) { this.abCount = 0; this.useSkill(); }
     }
   }
 
@@ -521,10 +557,21 @@ class Game extends Phaser.Scene {
 
   useSkill() {
     const s = this.ch.skill;
-    Snd.sfx({ vacuum: 'sk_vacuum', snowball: 'sk_snowball', ghost: 'sk_ghost', shield: 'pw_shield' }[s] || 'skill');
+    Snd.sfx({ vacuum: 'sk_vacuum', snowball: 'sk_snowball', ghost: 'sk_ghost', shield: 'pw_shield', card: 'roll' }[s] || 'skill');
     softFlash(this, [123, 224, 143], 0.18);
+    if (s === 'card') {                         // Joker's wild card: a random power, like a mystery box
+      this.pop('LÁ BÀI JOKER!', { size: 18, color: FONT_COLORS.gold, sw: 5, hold: 700 });
+      if (this.cl >= 10) {                       // level 10: a second card, an instant shield (or life)
+        const extra = this.shields < 2 ? 'shield' : this.lives < 5 ? 'life' : null;
+        if (extra) this.applyPower(extra);
+      }
+      this.cardBoost = this.cl >= 5;             // level 5+: the drawn power lasts 25% longer
+      this.givePower();
+      return;
+    }
     if (s === 'shield') { if (!this.addShield()) this.pop('KHIÊN ĐÃ ĐẦY', { size: 11, color: FONT_COLORS.ice, hold: 500 }); return; }
-    const info = { vacuum: ['HÚT BỤI!', 5], snowball: ['LĂN CẦU TUYẾT!', 3], ghost: ['BÓNG MA!', 5] }[s];
+    const L = this.cl;
+    const info = { vacuum: ['HÚT BỤI!', 5 + 0.4 * L], snowball: ['LĂN CẦU TUYẾT!', 3 + 0.3 * L], ghost: ['BÓNG MA!', 5 + 0.3 * L] }[s];
     this.ab = { type: s, t: info[1], dur: info[1] };
     this.pop(info[0], { size: 20, color: FONT_COLORS.green, sw: 5, hold: 800 });
     if (s === 'snowball') { this.player.setAlpha(0); this.bigBall.setVisible(true); }
@@ -552,8 +599,8 @@ class Game extends Phaser.Scene {
     Snd.sfx('near');
     const daica = this.ch.id === 'daica';
     this.pop('SUÝT HẸO!', { y: 190, size: 15, color: FONT_COLORS.ice, sw: 4, hold: 420 });
-    this.earn((daica ? 5 : 1) * this.mult, this.player.x, PY - 30);
-    if (daica && this.near % 3 === 0) this.addShield('ĐẠI CA');
+    this.earn((daica ? 5 + this.cl : 1) * this.mult, this.player.x, PY - 30);
+    if (daica && this.near % 3 === 0) this.addShield('TRƯỜNG CON');
   }
 
   smash(o) {
@@ -628,6 +675,7 @@ class Game extends Phaser.Scene {
       this.shieldBreakFx();
       this.shields--; this.updateShields();
       this.pop('KHIÊN ĐỠ ĐÒN!', { size: 14, color: FONT_COLORS.ice, sw: 4, hold: 600 });
+      if (this.ch.id === 'penguin' && this.cl) this.earn(2 * this.cl, this.player.x, PY - 30);
       this.invuln = 0.8;
       return;
     }
@@ -662,14 +710,24 @@ class Game extends Phaser.Scene {
     if (this.endless) {
       const m = this.meters();
       this.cleanBest = Math.max(this.cleanBest, m - this.cleanStart); this.cleanStart = m;
-      const keep = this.ch.id === 'gold' ? Math.max(1, this.mult - 2) : 1;
+      const keep = this.ch.id === 'gold' ? Math.max(1, this.mult - (this.cl >= 6 ? 1 : 2)) : 1;
       if (this.mult > keep && this.combo >= 5) this.pop(keep > 1 ? 'COMBO TỤT x' + keep : 'MẤT COMBO!', { size: 16, color: FONT_COLORS.red, sw: 4, hold: 700 });
-      this.mult = keep; this.combo = (keep - 1) * 5;
+      this.mult = keep; this.combo = (keep - 1) * this.comboStep;
       if (this.mult < 5 && !(this.ab && this.ab.type === 'ghost')) this.setOnFire(false);
     }
     if (this.lives === 1) this.pop('CẨN THẬN! CÒN 1 MẠNG', { size: 13, color: FONT_COLORS.red, sw: 4, hold: 900 });
     if (this.hero && this.lives > 0) { this.player.play('h_wobble'); this.player.chain('h_ride'); }
+    if (this.lives <= 0 && this.items.revive) { this.items.revive = false; this.revive(); return; }
     if (this.lives <= 0) this.gameOver();
+  }
+
+  revive() {
+    this.lives = 1; this.invuln = 2.5;
+    this.updateHearts();
+    Snd.sfx('heartin');
+    softFlash(this, [123, 224, 143], 0.2);
+    this.sparkle.explode(24, this.player.x, PY);
+    this.pop('HỒI SINH!', { size: 20, color: FONT_COLORS.green, sw: 5, hold: 900 });
   }
 
   gameOver() {
@@ -683,6 +741,7 @@ class Game extends Phaser.Scene {
     Snd.stopMusic();
     Snd.sfx('lose');
     this.spray.stop();
+    if (this.trailFx) this.trailFx.stop();
     if (this.hero) {
       this.player.play('h_crash');
       this.puff.explode(18, this.player.x, this.baseY - 6);
@@ -769,7 +828,12 @@ class Game extends Phaser.Scene {
       o.setDepth(o.y > PY + 2 ? 52 : 40);
       if (o.kind === 'ball') {
         o.rotation += dt * 5;
-        if (!o.moved && o.y < PY + 230) { o.moved = true; this.tweens.add({ targets: o, x: LANES[o.target], duration: 900, ease: 'Sine.easeInOut' }); }
+        // roll sideways as soon as it is on screen and finish well before the rider (≥140 px away)
+        if (!o.moved && o.y < H - 6) {
+          o.moved = true;
+          const ms = clamp((o.y - (PY + 150)) / Math.max(60, this.speed) * 1000, 250, 650);
+          this.tweens.add({ targets: o, x: LANES[o.target], duration: ms, ease: 'Sine.easeInOut' });
+        }
       }
       const isGift = o.kind === 'gift' || o.kind === 'mystery';
       // smooth magnet: gifts stay in their lane, then whoosh in one arc when close
@@ -866,7 +930,7 @@ class Game extends Phaser.Scene {
       if (this.jumpCd > 0 && !this.over) {
         this.cdG.lineStyle(2, hex(PAL.y), 0.9);
         this.cdG.beginPath();
-        this.cdG.arc(px, PY + 13, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.jumpCd / 4));
+        this.cdG.arc(px, PY + 13, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.jumpCd / (4 - 0.25 * this.cl)));
         this.cdG.strokePath();
       }
     }

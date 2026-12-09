@@ -1,7 +1,6 @@
 """Pack the PNGs in art/ into texture atlases.
 
   assets/atlas.png + .json   art/env (env_*) and art/portraits (por_*)  — lossless
-  assets/menu.png  + .json   art/menu (mn_*), the title-screen art      — 256-colour palette (much smaller)
 
 Frame names = "<prefix>_<file stem>" (art/env/pine0.png -> env_pine0); the game exposes every frame
 as its own texture key. Run:  python3 tools/pack_atlas.py
@@ -13,7 +12,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAD = 2
 ATLASES = [
     ('atlas', {'env': 'env', 'portraits': 'por'}, False),
-    ('menu', {'menu': 'mn', 'dialog': 'dl'}, True),
 ]
 
 

@@ -60,6 +60,11 @@ function buildWorldTextures(scene) {
   t = scene.textures.createCanvas('conf', 10, 3); c = t.getContext();
   ['#ff3b4e', '#f6c945', '#7be08f', '#c38bff', '#ffffff'].forEach((col, i) => { c.fillStyle = col; c.fillRect(i * 2, 0, 2, 3); t.add('c' + i, 0, i * 2, 0, 2, 3); });
   t.refresh();
+  // cosmetic particles (white, so they can be tinted): a plus-shaped star and a tiny heart
+  t = scene.textures.createCanvas('px_star', 5, 5); c = t.getContext(); c.fillStyle = '#ffffff';
+  c.fillRect(2, 0, 1, 5); c.fillRect(0, 2, 5, 1); c.fillRect(1, 1, 3, 3); t.refresh();
+  t = scene.textures.createCanvas('px_heart', 5, 4); c = t.getContext(); c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, 2, 2); c.fillRect(3, 0, 2, 2); c.fillRect(0, 1, 5, 1); c.fillRect(1, 2, 3, 1); c.fillRect(2, 3, 1, 1); t.refresh();
   // shadow
   t = scene.textures.createCanvas('shadow', 16, 4); c = t.getContext();
   c.fillStyle = 'rgba(110,140,190,0.45)'; c.fillRect(2, 0, 12, 4); c.fillRect(0, 1, 16, 2); t.refresh();

@@ -18,7 +18,7 @@ export const SOURCES = [
   'core/config.js', 'core/font.js', 'data/sprites.js', 'data/gameplay.js', 'data/stages.js',
   'core/audio.js', 'core/textures.js', 'core/stageTextures.js', 'core/progress.js',
   'ui/widgets.js', 'ui/pixelArt.js', 'ui/effects.js', 'ui/village.js', 'ui/dialogue.js',
-  'scenes/Boot.js', 'scenes/Menu.js', 'scenes/Story.js', 'scenes/Lobby.js', 'scenes/Game.js', 'scenes/GameFx.js', 'scenes/GameWorld.js',
+  'scenes/Boot.js', 'scenes/Menu.js', 'scenes/Story.js', 'scenes/Lobby.js', 'scenes/Shop.js', 'scenes/Game.js', 'scenes/GameFx.js', 'scenes/GameWorld.js',
   'scenes/Pause.js', 'scenes/Over.js', 'scenes/EndOver.js', 'scenes/Win.js', 'scenes/Secret.js',
   'main.js'
 ];
@@ -38,7 +38,7 @@ fs.writeFileSync(r('js/game.min.js'), '/* Christmas Joker: Snowboard Mayhem — 
 
 // 3. version tag = hash of everything the page loads (busts browser + service-worker caches)
 const hash = crypto.createHash('sha1');
-['js/game.min.js', 'lib/phaser.min.js', 'assets/atlas.png', 'assets/atlas.json', 'assets/menu.png', 'assets/menu.json', 'assets/menu_bg.jpg', 'assets/reveal.jpg', 'src/web/style.css',
+['js/game.min.js', 'lib/phaser.min.js', 'assets/atlas.png', 'assets/atlas.json', 'assets/reveal.jpg', 'src/web/style.css',
   ...fs.readdirSync(r('assets/fonts')).filter(f => f.endsWith('.woff2')).map(f => 'assets/fonts/' + f)]
   .forEach(f => fs.existsSync(r(f)) && hash.update(fs.readFileSync(r(f))));
 const V = hash.digest('hex').slice(0, 10);

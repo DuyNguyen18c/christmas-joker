@@ -74,3 +74,4 @@ function softFlash(scene, rgb, alpha = 0.22, ms = 380) {
   const r = scene.add.rectangle(0, 0, W, H, c, alpha).setOrigin(0).setDepth(900);
   scene.tweens.add({ targets: r, alpha: 0, duration: ms, ease: 'Sine.easeOut', onComplete: () => r.destroy() });
 }
+
