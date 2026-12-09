@@ -3,7 +3,11 @@ class Win extends Phaser.Scene {
   constructor() { super('Win'); }
   create(data) {
     nightSky(this);
-    mountains(this, 150);
+    mountains(this, 150, true);
+    // a few moonlit pines on the snowfield so the lower half isn't empty
+    [[14, 262, 3, 1.4], [44, 300, 1, 1.6], [196, 270, 2, 1.4], [172, 318, 0, 1.7], [24, 352, 2, 1.9], [200, 364, 3, 1.9],
+     [100, 250, 0, 1.1], [130, 254, 1, 1.1]].forEach(([x, y, v, sc]) =>
+      this.add.image(x, y, 'env_pine' + v + 's').setOrigin(0.5, 1).setScale(sc).setTint(0xa49cd4));
     fireworks(this, 6);
     this.add.particles(0, -6, 'conf', {
       frame: ['c0', 'c1', 'c2', 'c3', 'c4'], x: { min: 0, max: W }, speedY: { min: 40, max: 90 },

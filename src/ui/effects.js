@@ -44,7 +44,8 @@ function nightSky(scene) {
   return g;
 }
 
-function mountains(scene, baseY) {
+function mountains(scene, baseY, night = false) {
+  // night = moonlit colours (no bright white snow field), used behind the victory screen
   const g = scene.add.graphics();
   const layer = (col, cap, pts) => {
     g.fillStyle(hex(col));
@@ -61,9 +62,15 @@ function mountains(scene, baseY) {
       }
     }
   };
-  layer('#4b2d78', '#d9c8f0', [[0, 40], [30, 10], [60, 34], [100, -4], [140, 30], [178, 6], [216, 36]]);
-  layer('#2c5a4a', '#eef5fd', [[0, 70], [40, 44], [80, 74], [120, 46], [170, 76], [200, 54], [216, 64]]);
-  g.fillStyle(hex('#eef5fd')).fillRect(0, baseY + 82, W, H);
+  layer('#4b2d78', night ? '#a99cd6' : '#d9c8f0', [[0, 40], [30, 10], [60, 34], [100, -4], [140, 30], [178, 6], [216, 36]]);
+  layer(night ? '#1f4a3e' : '#2c5a4a', night ? '#c9c2ea' : '#eef5fd', [[0, 70], [40, 44], [80, 74], [120, 46], [170, 76], [200, 54], [216, 64]]);
+  if (!night) { g.fillStyle(hex('#eef5fd')).fillRect(0, baseY + 82, W, H); return g; }
+  // moonlit snowfield: soft lavender bands that darken towards the bottom, with a few glints
+  const bands = ['#9f97d0', '#857cbd', '#6c63a6', '#564d8f', '#443c78', '#352e63'];
+  const top = baseY + 82, step = Math.ceil((H - top) / bands.length);
+  bands.forEach((c, i) => g.fillStyle(hex(c)).fillRect(0, top + i * step, W, step + 1));
+  const r = seeded(7);
+  for (let i = 0; i < 26; i++) g.fillStyle(0xffffff, 0.35 + r() * 0.5).fillRect((r() * W) | 0, (top + 4 + r() * (H - top - 8)) | 0, 1, 1);
   return g;
 }
 
