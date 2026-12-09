@@ -3,6 +3,7 @@ class Game extends Phaser.Scene {
   constructor() { super('Game'); }
 
   create(data) {
+    fadeIn(this, 350);
     data = data || {};
     this.endless = !!data.endless;
     this.trial = this.endless && data.trial ? data.trial : null;

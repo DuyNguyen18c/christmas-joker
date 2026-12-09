@@ -87,3 +87,16 @@ function fireworks(scene, depth = 30) {
   });
   return em;
 }
+
+// Soft scene change: fade the current scene to the night colour, then start the next one
+// (which fades itself in with fadeIn). Repeated taps during the fade are ignored.
+function fadeTo(scene, key, data, ms = 350) {
+  if (scene._leaving) return;
+  scene._leaving = true;
+  scene.input.enabled = false;
+  // scene objects are reused when a scene starts again: undo the lock once this one shuts down
+  scene.events.once('shutdown', () => { scene._leaving = false; scene.input.enabled = true; });
+  scene.cameras.main.fadeOut(ms, 26, 15, 46);
+  scene.cameras.main.once('camerafadeoutcomplete', () => scene.scene.start(key, data));
+}
+function fadeIn(scene, ms = 450) { scene._leaving = false; scene.cameras.main.fadeIn(ms, 26, 15, 46); }

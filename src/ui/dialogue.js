@@ -38,7 +38,7 @@ function dialogue(scene, lines, onDone, opts = {}) {
       // one short, gentle reaction per line, then the portrait stays still while waiting for a tap
       // (the old looping 1-px "breathing" bob read as jitter on the low-res canvas)
       if (i > 0) { scene.tweens.killTweensOf(por); por.setPosition(W - 2, top + 3).setAngle(0).setAlpha(1); }
-      if (/Mẹ kiếp/.test(full)) scene.tweens.add({ targets: por, x: { from: W - 4, to: W }, duration: 90, yoyo: true, repeat: 2, onComplete: () => { por.x = W - 2; } });
+      if (/Mẹ kiếp/.test(full) && i > 0) scene.tweens.add({ targets: por, x: { from: W - 4, to: W }, duration: 90, yoyo: true, repeat: 2, onComplete: () => { por.x = W - 2; } });
       else if (/Ha-Ha/i.test(full)) scene.tweens.add({ targets: por, angle: { from: -2, to: 2 }, duration: 220, yoyo: true, repeat: 2, ease: 'Sine.easeInOut', onComplete: () => { por.angle = 0; } });
       else scene.tweens.add({ targets: por, y: top, duration: 220, yoyo: true, ease: 'Sine.easeOut' });
     }

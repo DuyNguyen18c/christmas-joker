@@ -2,6 +2,7 @@
 class Story extends Phaser.Scene {
   constructor() { super('Story'); }
   create() {
+    fadeIn(this, 600);
     nightSky(this);
     mountains(this, 150);
     snowfall(this, 5);
@@ -9,7 +10,7 @@ class Story extends Phaser.Scene {
     const suf = '';
     const j = this.add.sprite(W / 2, 150, 'joker0' + suf).setScale(4).play('ride' + suf).setDepth(10);
     const bob = this.tweens.add({ targets: j, y: 144, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const go = () => { store.set('cj_story', '1'); this.scene.start('Game', { endless: false }); };
+    const go = () => { store.set('cj_story', '1'); fadeTo(this, 'Game', { endless: false }, 300); };
 
     if (store.get('cj_story', '0') === '1') {
       const skip = vtxt(this, 8, 13, 'Bỏ qua >>', { size: 10, ox: 0, color: FONT_COLORS.ice }).setDepth(400).setInteractive({ useHandCursor: true });
@@ -32,9 +33,8 @@ class Story extends Phaser.Scene {
       faces: hasPor ? ['angry', 'smug', 'sly'] : null,
       onLine: i => {
         if (i === 0) {
-          Snd.sfx('angry');
-          this.cameras.main.shake(300, 0.01);
-          this.tweens.add({ targets: j, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 4, onComplete: () => j.setAngle(0) });
+          Snd.sfx('angry');   // no screen shake here: the intro should feel calm, not jarring
+          this.tweens.add({ targets: j, angle: { from: -4, to: 4 }, duration: 260, yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => j.setAngle(0) });
         } else {
           this.tweens.add({ targets: j, scale: 4.25, duration: 120, yoyo: true });
         }

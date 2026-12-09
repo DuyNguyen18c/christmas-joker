@@ -28,7 +28,7 @@ class Menu extends Phaser.Scene {
     vtxt(this, W / 2, 267, 'Mỗi lần vuốt = đi 1 làn', { size: 9, stroke: null, color: FONT_COLORS.ice }).setDepth(16);
     vtxt(this, W / 2, 280, 'Nhặt đủ ' + NEED + ' hộp quà để thắng!', { size: 9, stroke: null, color: FONT_COLORS.green }).setDepth(16);
 
-    const play = button(this, W / 2, 314, 'CHƠI NGAY', () => this.scene.start('Story'), { w: 124, h: 28, scale: 2 });
+    const play = button(this, W / 2, 314, 'CHƠI NGAY', () => fadeTo(this, 'Story'), { w: 124, h: 28, scale: 2 });
     if (Prog.endless()) {
       const e = button(this, W / 2, 350, 'VÔ TẬN ∞', () => this.scene.start('Lobby'), { w: 124, h: 24, fill: PAL.p, color: 'gold' });
       this.tweens.add({ targets: e.c, y: 347, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
