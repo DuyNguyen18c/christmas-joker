@@ -32,46 +32,12 @@ function snowfall(scene, depth = 5, up = false) {
 }
 
 function nightSky(scene) {
-  const g = scene.add.graphics();
-  const bands = ['#1a0f2e', '#22143c', '#2b1a4a', '#352058', '#402766'];
-  bands.forEach((c, i) => g.fillStyle(hex(c)).fillRect(0, i * 40, W, 40));
-  g.fillStyle(hex('#402766')).fillRect(0, 200, W, H - 200);
-  const r = seeded(11);
-  for (let i = 0; i < 40; i++) { g.fillStyle(0xffffff, r() * 0.6 + 0.3).fillRect((r() * W) | 0, (r() * 190) | 0, 1, 1); }
-  // moon
-  g.fillStyle(hex('#fff3c4')).fillCircle(176, 34, 12);
-  g.fillStyle(hex('#1e1236')).fillCircle(182, 30, 11);
-  return g;
+  return scene.add.image(0, 0, PX.texture(scene, 'px_night', W, H, paintNightSky)).setOrigin(0);
 }
 
 function mountains(scene, baseY, night = false) {
-  // night = moonlit colours (no bright white snow field), used behind the victory screen
-  const g = scene.add.graphics();
-  const layer = (col, cap, pts) => {
-    g.fillStyle(hex(col));
-    g.beginPath(); g.moveTo(0, H);
-    pts.forEach(([x, y]) => g.lineTo(x, baseY + y));
-    g.lineTo(W, H); g.closePath(); g.fillPath();
-    if (cap) {
-      g.fillStyle(hex(cap));
-      for (let i = 1; i < pts.length - 1; i++) {
-        const [x, y] = pts[i];
-        if (pts[i - 1][1] > y && pts[i + 1][1] > y) {
-          g.fillTriangle(x, baseY + y, x - 10, baseY + y + 12, x + 10, baseY + y + 12);
-        }
-      }
-    }
-  };
-  layer('#4b2d78', night ? '#a99cd6' : '#d9c8f0', [[0, 40], [30, 10], [60, 34], [100, -4], [140, 30], [178, 6], [216, 36]]);
-  layer(night ? '#1f4a3e' : '#2c5a4a', night ? '#c9c2ea' : '#eef5fd', [[0, 70], [40, 44], [80, 74], [120, 46], [170, 76], [200, 54], [216, 64]]);
-  if (!night) { g.fillStyle(hex('#eef5fd')).fillRect(0, baseY + 82, W, H); return g; }
-  // moonlit snowfield: soft lavender bands that darken towards the bottom, with a few glints
-  const bands = ['#9f97d0', '#857cbd', '#6c63a6', '#564d8f', '#443c78', '#352e63'];
-  const top = baseY + 82, step = Math.ceil((H - top) / bands.length);
-  bands.forEach((c, i) => g.fillStyle(hex(c)).fillRect(0, top + i * step, W, step + 1));
-  const r = seeded(7);
-  for (let i = 0; i < 26; i++) g.fillStyle(0xffffff, 0.35 + r() * 0.5).fillRect((r() * W) | 0, (top + 4 + r() * (H - top - 8)) | 0, 1, 1);
-  return g;
+  const key = 'px_mtn_' + baseY + (night ? 'n' : '');
+  return scene.add.image(0, 0, PX.texture(scene, key, W, H, c => paintMountains(c, baseY, night))).setOrigin(0);
 }
 
 function fireworks(scene, depth = 30) {

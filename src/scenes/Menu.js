@@ -3,7 +3,7 @@ class Menu extends Phaser.Scene {
   constructor() { super('Menu'); }
   create() {
     nightSky(this);
-    mountains(this, 110);
+    mountains(this, 110, true);
     snowfall(this, 5);
     const t1 = txt(this, W / 2, 28, 'CHRISTMAS', 'gold', 2).dep(20);
     const t2 = txt(this, W / 2, 56, 'JOKER', 'red', 4).dep(20);
@@ -17,9 +17,7 @@ class Menu extends Phaser.Scene {
     this.add.particles(0, 0, 'flake', { speedY: { min: 10, max: 40 }, speedX: { min: -50, max: 50 }, lifespan: 500, frequency: 40, scale: { start: 1, end: 0 } })
       .startFollow(hero, 0, 24).setDepth(9);
 
-    const g = this.add.graphics().setDepth(15);
-    g.fillStyle(hex(PAL.k), 0.88).fillRect(14, 198, W - 28, 92);
-    g.fillStyle(hex(PAL.y)).fillRect(14, 198, W - 28, 1).fillRect(14, 289, W - 28, 1);
+    pixelPanel(this.add.graphics().setDepth(15), 14, 196, W - 28, 96);
     [['tree', 34], ['snowman', 58], ['rock', 82], ['bomb0', 106]].forEach(([k, x]) => this.add.image(x, 216, k).setDepth(16));
     this.add.sprite(168, 216, 'gift0').play('gift').setDepth(16);
     vtxt(this, 70, 236, 'NÉ', { size: 10, color: FONT_COLORS.red }).setDepth(16);
