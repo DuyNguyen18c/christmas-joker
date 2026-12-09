@@ -178,7 +178,16 @@ const cosLook = c => c.frame ? { frame: c.frame } : { tint: c.tint };
 
 const GIFT_CAP = 10;          // most gifts a single pickup can pay out (combo x bonuses)
 
-const OUTLINED = ['ic_magnet', 'ic_slow', 'ic_x2', 'ic_shield', 'ic_q', 'ball', 'giftY0', 'giftY1', ...Object.keys(SPR).filter(k => k.indexOf('joker') === 0 && k.indexOf('_') > 0), 'joker0', 'joker1', 'tree', 'snowman', 'rock', 'bomb0', 'bomb1', 'gift0', 'gift1',
+// Tuần lộc's antlers on their own layer (rows 0-3 of its sprite): grey while the jump recharges,
+// gold when it is ready. Two frames each, matching the ride animation's 1-px bob.
+const ANTLER_KEYS = [];
+['x', 'y'].forEach(col => {
+  const f0 = SPR.joker0_reindeer.map((r, y) => y < 4 ? r.replace(/T/g, col).replace(/[^.xy]/g, '.') : '.'.repeat(r.length));
+  SPR['rd_' + col + '0'] = f0; SPR['rd_' + col + '1'] = bob(f0);
+  ANTLER_KEYS.push('rd_' + col + '0', 'rd_' + col + '1');
+});
+
+const OUTLINED = [...ANTLER_KEYS, 'ic_magnet', 'ic_slow', 'ic_x2', 'ic_shield', 'ic_q', 'ball', 'giftY0', 'giftY1', ...Object.keys(SPR).filter(k => k.indexOf('joker') === 0 && k.indexOf('_') > 0), 'joker0', 'joker1', 'tree', 'snowman', 'rock', 'bomb0', 'bomb1', 'gift0', 'gift1',
   'giftP0', 'giftP1', 'giftG0', 'giftG1', 'minitree'];
 
 // scenery images come from assets/atlas.png (source files in art/env): the "...s" versions

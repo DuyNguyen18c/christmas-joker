@@ -57,7 +57,9 @@ class Game extends Phaser.Scene {
     this.ring2 = this.add.image(LANES[1], this.hero ? PY - 12 : PY + 1, 'bubble').setDepth(53).setScale(this.hero ? 2.2 : 1.3).setAlpha(0.8).setVisible(false);
     this.tweens.add({ targets: [this.ring, this.ring2], alpha: { from: 1, to: 0.7 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.bigBall = this.add.image(LANES[1], this.hero ? PY - 8 : PY + 2, 'ball').setScale(this.hero ? 3 : 2.2).setDepth(54).setVisible(false);
-    this.cdG = this.add.graphics().setDepth(44);
+    this.antlers = this.ch.id === 'reindeer' && !this.hero ? this.add.image(LANES[1], PY, 'rd_y0').setDepth(50.5) : null;
+    this.antlerFx = this.add.particles(0, 0, 'px_star', { speed: { min: 20, max: 55 }, lifespan: 450, scale: { start: 1.2, end: 0 },
+      tint: [0xf6c945, 0xfff3c4], emitting: false }).setDepth(51);
     const trail = Prog.equipped('trail'), burst = Prog.equipped('burst');
     this.spray = this.add.particles(0, 0, 'flake', {
       speedY: { min: -100, max: -40 }, speedX: { min: -35, max: 35 }, lifespan: { min: 250, max: 450 },
@@ -910,7 +912,11 @@ class Game extends Phaser.Scene {
         if (this.jumpT > 0) this.jumpT -= dt;
         if (this.jumpCd > 0) {
           this.jumpCd -= dt;
-          if (this.jumpCd <= 0) { Snd.sfx('click'); this.tweens.add({ targets: this.abLbl, scale: 1.6, duration: 120, yoyo: true }); }
+          if (this.jumpCd <= 0) {                // ready again: the antlers light up with a little sparkle
+            Snd.sfx('heartin');
+            this.tweens.add({ targets: this.abLbl, scale: 1.6, duration: 120, yoyo: true });
+            this.antlerFx.explode(10, this.player.x, this.player.y - 10);
+          }
         }
         this.missionTick -= dt;
         if (this.missionTick <= 0) { this.missionTick = 0.5; this.checkMissions(); }
@@ -924,15 +930,11 @@ class Game extends Phaser.Scene {
       if (this.nextProp <= 0) { this.spawnProp(H + 50); this.nextProp = rnd(70, 150); }
     }
 
-    // reindeer cooldown ring under the board
-    if (this.ch.id === 'reindeer') {
-      this.cdG.clear();
-      if (this.jumpCd > 0 && !this.over) {
-        this.cdG.lineStyle(2, hex(PAL.y), 0.9);
-        this.cdG.beginPath();
-        this.cdG.arc(px, PY + 13, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.jumpCd / (4 - 0.25 * this.cl)));
-        this.cdG.strokePath();
-      }
+    // reindeer: antlers turn grey while the jump recharges, gold when it's ready (layer copies the rider)
+    if (this.antlers) {
+      const p = this.player, f = p.texture.key.indexOf('joker1') === 0 ? '1' : '0';
+      this.antlers.setTexture('rd_' + (this.jumpCd > 0 ? 'x' : 'y') + f)
+        .setPosition(p.x, p.y).setAngle(p.angle).setScale(p.scaleX, p.scaleY).setAlpha(p.alpha).setVisible(p.visible && !this.over);
     }
 
     if (this.invuln > 0) {

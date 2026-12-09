@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------- sprites (pixel rows)
 const SPR = {
   joker0: [
-    '...........ww...', '.........rrrww..', '.......rrrrrr...', '.....rrrrrrrr...',
-    '...wwwwwwwwww...', '..llkffffffkll..', '.lllfkffffkfll..', '..lffffffffffl..',
+    '................', '......l...l.....', '....l.ll.ll..l..', '...lllllllllll..',
+    '..llllllllllll..', '..llkffffffkll..', '.lllfkffffkfll..', '..lffffffffffl..',
     '...fRffffffRf...', '...ffRRRRRRff...', '....ffffffff....', '.....yyyyyy.....',
     '...pppPggPppp...', '..ppppPggPpppp..', '.gppppPggPppppg.', '.g.pppPggPppp.g.',
     '...pppPyyPppp...', '...pppppppppp...', '...ppp....ppp...', '...ppp....ppp...',
