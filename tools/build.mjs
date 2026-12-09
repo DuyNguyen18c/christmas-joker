@@ -38,7 +38,7 @@ fs.writeFileSync(r('js/game.min.js'), '/* Christmas Joker: Snowboard Mayhem — 
 
 // 3. version tag = hash of everything the page loads (busts browser + service-worker caches)
 const hash = crypto.createHash('sha1');
-['js/game.min.js', 'lib/phaser.min.js', 'assets/atlas.png', 'assets/atlas.json', 'assets/reveal.jpg', 'src/web/style.css',
+['js/game.min.js', 'lib/phaser.min.js', 'assets/atlas.png', 'assets/atlas.json', 'assets/menu.png', 'assets/menu.json', 'assets/reveal.jpg', 'src/web/style.css',
   ...fs.readdirSync(r('assets/fonts')).filter(f => f.endsWith('.woff2')).map(f => 'assets/fonts/' + f)]
   .forEach(f => fs.existsSync(r(f)) && hash.update(fs.readFileSync(r(f))));
 const V = hash.digest('hex').slice(0, 10);
