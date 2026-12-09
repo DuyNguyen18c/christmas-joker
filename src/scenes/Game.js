@@ -27,6 +27,10 @@ class Game extends Phaser.Scene {
     this.maxCombo = id === 'gold' ? 8 : 5;
     this.charSpeed = id === 'bear' ? 0.92 : 1;
     this.bestM = this.endless && !this.trial ? Prog.best().m : 0;
+    // missions for THIS run = the 3 active when it starts; a finished one is replaced by a new one
+    // only from the next run, so no chain of completions in a single run
+    this.runMissions = this.endless && !this.trial ? Prog.state().active.map(idx => ({ idx, done: false })) : [];
+    this.toastQ = []; this.toastOn = false;
 
     this.bg = this.add.tileSprite(0, 0, W, H, 'snow').setOrigin(0).setDepth(0);
     this.track = this.add.tileSprite(0, 0, W, H, 'track').setOrigin(0).setDepth(1);
@@ -599,19 +603,45 @@ class Game extends Phaser.Scene {
   }
 
   checkMissions() {
-    if (this.trial) return;                        // trial runs don't count
-    const st = Prog.state(), stats = this.runStats();
-    let changed = false;
-    for (let j = 0; j < st.active.length; j++) {
-      const ms = mission(st.active[j]);
-      if (stats[ms.stat] >= ms.n) {
-        st.active[j] = st.next++; changed = true;
-        Snd.sfx('mission');
-        this.earned += ms.reward; Prog.addWallet(ms.reward);
-        this.pop('NHIỆM VỤ XONG! +' + ms.reward + ' quà', { y: 110, size: 13, color: FONT_COLORS.green, sw: 4, hold: 1100 });
-      }
-    }
-    if (changed) Prog.save(st);
+    if (this.trial || !this.runMissions) return;   // trial runs don't count
+    const stats = this.runStats();
+    this.runMissions.forEach(rm => {
+      if (rm.done) return;
+      const ms = mission(rm.idx);
+      if (stats[ms.stat] < ms.n) return;
+      rm.done = true;
+      const st = Prog.state(), j = st.active.indexOf(rm.idx);
+      if (j >= 0) { st.active[j] = st.next++; Prog.save(st); }   // the new mission shows up next run
+      this.earned += ms.reward; Prog.addWallet(ms.reward);
+      this.toast(ms.text, '+' + ms.reward);
+    });
+  }
+
+  // small banner at the top of the screen (behind the rider, out of the way of what's coming),
+  // one at a time
+  toast(text, reward) {
+    this.toastQ.push([text, reward]);
+    if (!this.toastOn) this.nextToast();
+  }
+  nextToast() {
+    const item = this.toastQ.shift();
+    if (!item) { this.toastOn = false; return; }
+    this.toastOn = true;
+    Snd.sfx('mission');
+    const c = this.add.container(W / 2, 22).setDepth(120).setAlpha(0);
+    const bg = this.add.graphics();
+    bg.fillStyle(hex(PAL.k), 0.92).fillRect(-100, 0, 200, 22);
+    bg.fillStyle(hex(PAL.l)).fillRect(-100, 0, 3, 22).fillRect(-100, 21, 200, 1);
+    const t1 = vtxt(this, -92, 6, 'NHIỆM VỤ XONG!', { px: 8, ox: 0, color: FONT_COLORS.green, stroke: null });
+    const t2 = vtxt(this, -92, 15, item[0], { px: 8, ox: 0, color: '#d8ccf0', stroke: null });
+    const gi = this.add.image(64, 11, 'gift0');
+    const t3 = vtxt(this, 96, 11, item[1], { size: 10, ox: 1, color: FONT_COLORS.gold, stroke: null });
+    c.add([bg, t1, t2, gi, t3]);
+    this.tweens.add({ targets: c, alpha: 1, y: 30, duration: 220, ease: 'Sine.easeOut' });
+    this.tweens.add({
+      targets: c, alpha: 0, y: 24, delay: 1700, duration: 260, ease: 'Sine.easeIn',
+      onComplete: () => { c.destroy(); this.nextToast(); }
+    });
   }
 
   // ---------------------------------------------------- collisions
@@ -690,7 +720,7 @@ class Game extends Phaser.Scene {
       const stats = this.runStats();
       const record = this.trial ? false : Prog.saveBest(stats.m);
       this.time.delayedCall(1100, () => this.scene.start('EndOver', Object.assign(stats, {
-        earned: this.earned, record, prevBest: this.bestM, trial: this.trial, char: this.ch.id
+        earned: this.earned, record, prevBest: this.bestM, trial: this.trial, char: this.ch.id, missions: this.runMissions
       })));
       return;
     }

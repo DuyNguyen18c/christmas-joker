@@ -87,12 +87,13 @@ class EndOver extends Phaser.Scene {
     g.fillStyle(hex(PAL.y)).fillRect(10, 196, W - 20, 1).fillRect(10, 265, W - 20, 1);
     vtxt(this, 16, 205, 'NHIỆM VỤ', { size: 9, color: FONT_COLORS.gold, ox: 0 });
     if (d.trial) vtxt(this, W / 2, 236, 'Nhiệm vụ không tính khi chơi thử', { size: 9, color: '#9a8ab8', stroke: null });
-    else st.active.forEach((idx, i) => {
-      const m = mission(idx), y = 222 + i * 15, have = Math.min(d[m.stat] || 0, m.n);
+    else (d.missions && d.missions.length ? d.missions : st.active.map(idx => ({ idx }))).forEach((rm, i) => {
+      const idx = rm.idx;
+      const m = mission(idx), y = 222 + i * 15, have = rm.done ? m.n : Math.min(d[m.stat] || 0, m.n);
       vtxt(this, 16, y - 3, m.text, { size: 8, ox: 0, stroke: null });
       g.fillStyle(hex('#3a2458')).fillRect(16, y + 4, W - 70, 2);
       g.fillStyle(hex(PAL.l)).fillRect(16, y + 4, Math.round((W - 70) * have / m.n), 2);
-      vtxt(this, W - 16, y + 1, have + '/' + m.n, { size: 8, ox: 1, stroke: null, color: FONT_COLORS.green });
+      vtxt(this, W - 16, y + 1, rm.done ? 'XONG' : have + '/' + m.n, { size: 8, ox: 1, stroke: null, color: rm.done ? FONT_COLORS.gold : FONT_COLORS.green });
     });
 
     const rb = button(this, W / 2, 296, 'CHƠI LẠI', retry, { w: 140, h: 30, scale: 2, fill: PAL.G });
