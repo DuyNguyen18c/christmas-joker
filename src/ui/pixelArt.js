@@ -160,3 +160,71 @@ function pixelPanel(g, x, y, w, h, opts = {}) {
   g.fillStyle(0x000000, 0.35).fillRect(x + 2, y + h, w - 2, 1).fillRect(x + w, y + 2, 1, h - 2);
   return g;
 }
+
+// title screen: moonlit valley with a Christmas village, a ski run winding down towards the
+// viewer between pine forests, lanterns and flags along the run, Santa's sleigh across the moon
+function paintMenuScene(c) {
+  const r = seeded(77);
+  // sky + stars + big moon with craters
+  PX.bands(c, ['#0b0718', '#110a24', '#181032', '#20153f', '#2a1b4e', '#35225c'], 0, 150);
+  PX.stars(c, 90, 130, 31);
+  const mx = 172, my = 108;                                                       // moon rising behind the mountains
+  for (let y = -24; y <= 24; y++) for (let x = -24; x <= 24; x++) { const d = x * x + y * y; if (d > 320 && d < 576 && (x + y) % 2 === 0) PX.P(c, '#3a2a5e', mx + x, my + y); }   // dithered halo
+  PX.disc(c, '#fff3c4', mx, my, 18);
+  PX.disc(c, '#f0e2a8', mx + 6, my + 5, 5); PX.disc(c, '#f0e2a8', mx - 8, my - 6, 3); PX.disc(c, '#f0e2a8', mx + 2, my - 11, 2);
+  // Santa's sleigh + reindeer silhouette crossing the moon
+  const sil = '#120a24', sx = mx - 26, sy = my - 4;
+  PX.P(c, sil, sx, sy, 10, 3); PX.P(c, sil, sx + 1, sy - 3, 3, 3); PX.P(c, sil, sx - 1, sy + 3, 13, 1); PX.P(c, sil, sx + 11, sy + 2, 1, 1);
+  for (let k = 0; k < 3; k++) { const x = sx + 16 + k * 8, y = sy - 3 - k * 2; PX.P(c, sil, x, y, 5, 2); PX.P(c, sil, x + 4, y - 2, 1, 2); PX.P(c, sil, x + 5, y - 3, 1, 1); PX.P(c, sil, x, y + 2, 1, 2); PX.P(c, sil, x + 4, y + 2, 1, 2); }
+  PX.P(c, '#ff3b4e', sx + 37, sy - 10);                                             // Rudolph's nose
+  for (let x = sx + 10; x < sx + 17; x++) PX.P(c, sil, x, sy - ((x - sx - 10) >> 2));   // reins
+  // far mountains
+  PX.ridge(c, [[0, 128], [26, 104], [52, 122], [88, 96], [118, 120], [150, 100], [184, 118], [216, 104]], '#3a2a66', '#33245c', '#d8dcf4', 170);
+  // valley floor + village
+  PX.bands(c, ['#7d84bf', '#8f96cc'], 136, 20);
+  const house = (x, y, w, h, roof, lit) => {
+    PX.P(c, '#1a0f2e', x - 1, y - 1, w + 2, h + 2); PX.P(c, roof === 'church' ? '#6b6f9c' : '#5e3622', x, y, w, h);
+    for (let row = 0; row < (w >> 1) + 1; row++) PX.P(c, row < 2 ? '#ffffff' : '#e6ebfa', x + (w >> 1) - row, y - (w >> 1) - 1 + row, row * 2 + 1, 1);
+    if (lit) { PX.P(c, '#ffd27a', x + 1, y + 2, 2, 2); if (w > 6) PX.P(c, '#ffd27a', x + w - 3, y + 2, 2, 2); }
+  };
+  house(70, 136, 8, 6, 0, 1); house(82, 138, 6, 5, 0, 1); house(124, 137, 8, 6, 0, 1); house(138, 139, 6, 4, 0, 0); house(60, 140, 6, 4, 0, 1);
+  PX.P(c, '#1a0f2e', 109, 120, 3, 18); PX.P(c, '#6b6f9c', 110, 121, 1, 16); house(104, 132, 12, 8, 'church', 1); PX.P(c, '#f6c945', 109, 118, 3, 1); PX.P(c, '#f6c945', 110, 117, 1, 3);
+  // village Christmas tree with a star
+  PX.pine(c, 96, 126, 16, '#173a30', '#1f4a3e', null);
+  for (const [x, y, col] of [[95, 131, '#ff3b4e'], [98, 134, '#f6c945'], [93, 137, '#62b6e0'], [99, 139, '#ff3b4e']]) PX.P(c, col, x, y);
+  PX.P(c, '#f6c945', 95, 123, 3, 3); PX.P(c, '#fff3c4', 96, 124);
+  for (let i = 0; i < 18; i++) { const x = 56 + ((r() * 100) | 0), y = 133 + ((r() * 10) | 0); if ((x + y) % 2 === 0) PX.P(c, '#c8b06a', x, y); }   // warm glow dither
+  // pine forests on both sides, sloping down into the valley
+  const forest = (x0, x1, yTop, yBot, flip) => {
+    for (let x = x0; x < x1; x++) { const t = (x - x0) / (x1 - x0), y = Math.round(flip ? yBot + (yTop - yBot) * t : yTop + (yBot - yTop) * t); PX.P(c, '#132c28', x, y, 1, 200); }
+    for (let k = 0; k < 14; k++) {
+      const t = r(), x = Math.round(x0 + (x1 - x0) * t), yb = Math.round(flip ? yBot + (yTop - yBot) * t : yTop + (yBot - yTop) * t);
+      PX.pine(c, x, yb - 14 - ((r() * 6) | 0), 16 + ((r() * 8) | 0), '#0f2622', '#173a30', '#b9c3e8');
+    }
+  };
+  forest(0, 64, 118, 150, false); forest(152, 216, 118, 150, true);
+  // the ski run: a snowy band widening towards the viewer
+  for (let y = 142; y < H; y++) {
+    const t = (y - 142) / (H - 142), half = Math.round(10 + t * 120), cx = 108 + Math.round(Math.sin(t * 3.2) * 18 * (1 - t));
+    const x0 = Math.max(0, cx - half), x1 = Math.min(W, cx + half);
+    PX.P(c, '#e9eefa', x0, y, x1 - x0, 1);
+    PX.P(c, '#c2cbe8', x0, y, 2, 1); PX.P(c, '#c2cbe8', x1 - 2, y, 2, 1);                       // run edges
+    if (y % 3 === 0 && t > 0.08) { PX.P(c, '#d2daf0', cx - Math.round(half * 0.3), y); PX.P(c, '#d2daf0', cx + Math.round(half * 0.3), y); }   // ski tracks
+    if (y > 150) { PX.P(c, '#9fa8d6', 0, y, x0, 1); PX.P(c, '#9fa8d6', x1, y, W - x1, 1); }          // snow beside the run (moonlit)
+  }
+  for (let i = 0; i < 60; i++) PX.P(c, '#b3bbe2', (r() * W) | 0, 160 + ((r() * (H - 162)) | 0), 2, 1);
+  // lanterns and flags along the run
+  for (const [x, y, s] of [[86, 160, 1], [132, 160, 1], [66, 190, 2], [152, 190, 2]]) {
+    PX.P(c, '#2a1d14', x, y - 7 * s, s, 7 * s); PX.P(c, '#1a0f2e', x - s, y - 10 * s, 3 * s, 3 * s); PX.P(c, '#f6c945', x - s + 1, y - 10 * s + 1, 3 * s - 2, 3 * s - 2);
+  }
+  for (const [x, y, col] of [[96, 152, '#ff3b4e'], [122, 152, '#2f8f46']]) { PX.P(c, '#2a1d14', x, y - 8, 1, 8); PX.P(c, col, x + 1, y - 8, 4, 3); }
+  // big foreground pines framing the screen
+  const big = (x, y, h) => {
+    PX.pine(c, x, y, h, '#0d211d', '#132c28', '#dfe6fa');
+    const rr = seeded(x + y * 3);
+    for (let i = 0; i < 7; i++) { const row = 6 + ((rr() * (h - 8)) | 0), w = 1 + Math.floor(row * 9 / h) * 2; PX.P(c, ['#ff3b4e', '#f6c945', '#62b6e0', '#7be08f'][i % 4], x - (w >> 1) + 1 + ((rr() * Math.max(1, w - 2)) | 0), y + row); }
+  };
+  big(10, 150, 62); big(206, 156, 58); big(30, 214, 40); big(190, 222, 36);
+  // snow ground at the very bottom, dithered into the run
+  for (let y = 330; y < H; y++) for (let x = 0; x < W; x++) if ((x + y) % 2 === 0 || y > 340) PX.P(c, y > 360 ? '#7d84bf' : '#8c94c8', x, y);
+}

@@ -1,6 +1,6 @@
 /* Service worker: keeps a copy of the game on the phone so repeat visits open instantly.
    The build script stamps VERSION; a new deploy gets a new cache and the old one is dropped. */
-const VERSION = '46c626b686';
+const VERSION = 'a6c77685b0';
 const CACHE = 'christmas-joker-' + VERSION;
 const FILES = ['./', 'index.html', 'css/style.css', 'lib/phaser.min.js', 'js/game.min.js',
   'assets/atlas.png', 'assets/atlas.json', 'assets/reveal.jpg',

@@ -2,8 +2,7 @@
 class Menu extends Phaser.Scene {
   constructor() { super('Menu'); }
   create() {
-    nightSky(this);
-    mountains(this, 110, true);
+    this.add.image(0, 0, PX.texture(this, 'px_menu', W, H, paintMenuScene)).setOrigin(0);
     snowfall(this, 5);
     const t1 = txt(this, W / 2, 28, 'CHRISTMAS', 'gold', 2).dep(20);
     const t2 = txt(this, W / 2, 56, 'JOKER', 'red', 4).dep(20);
