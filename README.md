@@ -92,7 +92,7 @@ Nhân vật, chữ pixel và âm thanh được tạo bằng code; cảnh vật 
 | Người tuyết | 300 | Mỗi 12 quà: lăn cầu tuyết 3 s; cú va đầu tiên chỉ rơi mũ |
 | Đại ca | 420 | Suýt hẹo dễ gấp đôi, +5 quà/lần; 3 lần = +1 khiên |
 | Tuần lộc | 580 | Vuốt lên để nhảy (hồi 4 s), +15 m/+30 m mỗi cú nhảy |
-| Joker Hoàng kim | 780 | Combo tối đa x8, va chạm chỉ tụt 2 bậc |
-| Joker Bóng đêm | 1200 | 1 khiên sẵn; mỗi 15 quà: Bóng ma 5 s (xuyên, x1,6 tốc độ, hút quà, quà x2) |
+| Người bánh gừng | 780 | Combo tối đa x8, va chạm chỉ tụt 2 bậc |
+| Krampus | 1200 | 1 khiên sẵn; mỗi 15 quà: Bóng ma 5 s (xuyên, x1,6 tốc độ, hút quà, quà x2) |
 
 Giá và năng lực chỉnh trong mảng `CHARS` ở `src/data/gameplay.js`.

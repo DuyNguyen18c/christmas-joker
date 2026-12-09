@@ -49,6 +49,22 @@ const BODY = {
     '......oooo......', '.....yyyyyy.....', '...ooooyyoooo...', '..oooooooooooo..', '.TooooTTTTooooT.',
     '.T.oooTTTTooo.T.', '...oooTTTTooo...', '...oooooooooo...', '...ooo....ooo...', '...ooo....ooo...',
     '..dddd....dddd..'
+  ],
+  // gingerbread man (id stays 'gold' so existing saves keep it)
+  gold: [
+    '................', '.....TTTTTT.....', '....TTTTTTTT....', '...TTTTTTTTTT...', '...TTkTTTTkTT...',
+    '...TvTTTTTTvT...', '...TTwTTTTwTT...', '....TTwwwwTT....', '.....TTTTTT.....', '....TTRRRRTT....',
+    '.TTTTTTRRTTTTTT.', 'wTTTTTTTTTTTTTTw', 'wTT.TTTGTTTT.TTw', '....TTTTTTTT....', '....TTTRTTTT....',
+    '....TTTTTTTT....', '....TTTGTTTT....', '...wwwwwwwwww...', '...TTT....TTT...', '...wTT....TTw...',
+    '..MMMM....MMMM..'
+  ],
+  // Krampus, the horned companion of St Nicholas in Alpine folklore (id stays 'shadow')
+  shadow: [
+    't..............t', 'tt............tt', '.tT..........Tt.', '..TT.nnnnnn.TT..', '...Tnnnnnnnnt...',
+    '...nnxnnnnxnn...', '..nnyRnnnnRynn..', '...nnnnnnnnnn...', '...nwnRRRRnwn...', '....nnnRRnnn....',
+    '..n.nnnRRnnn.n..', '.nnnnnnnRnnnnnn.', 'nxsxsxsxsxsxsxsn', 'n.nnnnnnnnnnnn.T', 'o..nnnnyynnnn..T',
+    '...nnnnYYnnnn..T', '...n.nnnnnn.n...', '...ooo....ooo...', '...ooo....ooo...', '....oo....oo....',
+    '...ddd....ddd...'
   ]
 };
 const CHARS = [
@@ -60,8 +76,8 @@ const CHARS = [
   { id: 'snowman', name: 'Người tuyết', price: 300, every: 12, skill: 'snowball', ab: 'Mỗi 12 quà: LĂN CẦU TUYẾT 3 giây, tông vỡ mọi thứ (+1 quà). Cú va đầu tiên chỉ làm rơi mũ.' },
   { id: 'daica', name: 'Đại ca', price: 420, ab: 'SUÝT HẸO dễ gấp đôi, mỗi lần +5 quà. Cứ 3 lần SUÝT HẸO: +1 khiên (tối đa 2).' },
   { id: 'reindeer', name: 'Tuần lộc', price: 580, ab: 'Vuốt LÊN để nhảy qua mọi thứ (hồi 4 giây). Nhảy qua chướng ngại +15 m, giây chót +30 m.' },
-  { id: 'gold', name: 'Joker Hoàng kim', price: 780, map: { u: 'Y', U: 'y', r: 'R', q: 'Y', Q: 'w' }, ab: 'Combo tối đa x8. Va chạm chỉ tụt 2 bậc combo.' },
-  { id: 'shadow', name: 'Joker Bóng đêm', price: 1200, every: 15, skill: 'ghost', map: { u: 'k', U: 'x', q: 'd', Q: 'x', w: 'x', m: 'c' }, ab: 'Bắt đầu với 1 khiên. Mỗi 15 quà: BÓNG MA 5 giây (xuyên mọi thứ, tốc độ x1,6, tự hút quà, quà x2).' }
+  { id: 'gold', name: 'Người bánh gừng', price: 780, ab: 'Combo tối đa x8. Va chạm chỉ tụt 2 bậc combo.' },
+  { id: 'shadow', name: 'Krampus', price: 1200, every: 15, skill: 'ghost', ab: 'Bắt đầu với 1 khiên. Mỗi 15 quà: BÓNG MA 5 giây (xuyên mọi thứ, tốc độ x1,6, tự hút quà, quà x2).' }
 ];
 const bob = rows => ['................'].concat(rows.slice(0, 20), rows.slice(21));
 CHARS.forEach(ch => {
