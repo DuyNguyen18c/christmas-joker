@@ -84,14 +84,24 @@ function cosTrail(scene, c, depth, cfg = {}) {
   }, cosLook(c), cfg)).setDepth(depth);
   return { follow(t, ox, oy) { main.startFollow(t, ox, oy); }, stop() { main.stop(); }, list: [main] };
 }
+// the pickup burst is kept small and quick (a little flash, not a firework over the run):
+// each style keeps its own motion, at about half the speed, life, size and count
+function cosMini(cfg) {
+  const o = Object.assign({}, cfg), mul = (v, k) => typeof v === 'number' ? v * k : Object.assign({}, v, v.min !== undefined ? { min: v.min * k, max: v.max * k } : {}, v.start !== undefined ? { start: v.start * k, end: v.end * k } : {});
+  ['speed', 'speedX', 'speedY'].forEach(k => { if (o[k] !== undefined) o[k] = mul(o[k], 0.55); });
+  if (o.gravityY) o.gravityY *= 0.6;
+  if (o.lifespan) o.lifespan = mul(o.lifespan, 0.5);
+  if (o.scale !== undefined) o.scale = mul(o.scale, 0.6);
+  return o;
+}
 function cosBurst(scene, c, depth) {
-  const make = (look, cfg) => scene.add.particles(0, 0, c.tex, Object.assign({ emitting: false }, look, cfg)).setDepth(depth);
+  const make = (look, cfg) => scene.add.particles(0, 0, c.tex, Object.assign({ emitting: false }, look, cosMini(cfg))).setDepth(depth);
   const main = make(cosLook(c), c.cfg);
   const pop = c.pop ? make({ tint: c.pop.tint }, c.pop.cfg) : null;
   return {
     fire(x, y, more = 1) {
-      main.explode(Math.round(c.n * more), x, y);
-      if (pop) scene.time.delayedCall(c.pop.delay, () => { if (pop.active) pop.explode(Math.round(c.pop.n * more), x, y - 4); });
+      main.explode(Math.max(3, Math.round(c.n * 0.4 * more)), x, y);
+      if (pop) scene.time.delayedCall(c.pop.delay * 0.6, () => { if (pop.active) pop.explode(Math.max(3, Math.round(c.pop.n * 0.4 * more)), x, y - 4); });
     },
     list: [main, pop].filter(Boolean)
   };

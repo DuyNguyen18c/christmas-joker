@@ -328,7 +328,7 @@ class Game extends Phaser.Scene {
     o.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0).setScale(o.base).setFlipX(false)
       .setDepth(kind === 'mark' ? 1.5 : kind === 'deco' || kind === 'edge' ? 3 : kind === 'prop' ? 4 : 40);
     if (this.curTint && this.curTint !== 0xffffff && (kind === 'edge' || kind === 'prop' || kind === 'deco')) o.setTint(this.curTint); else o.clearTint();
-    o.hit = false; o.passed = false; o.moved = false; o.flying = false; o.perfect = false; o.pat = null; o.chasm = null; o.bossGift = false; o.setOrigin(0.5);
+    o.hit = false; o.passed = false; o.moved = false; o.flying = false; o.perfect = false; o.pat = null; o.chasm = null; o.bossGift = false; o.mark = null; o.setOrigin(0.5).clearTint().setVisible(true);
     if (KINDS[kind].anim) o.play(KINDS[kind].anim);
     this.active.push(o);
     return o;
@@ -431,8 +431,7 @@ class Game extends Phaser.Scene {
         const b = this.getObj('biggift', LANES[rowGift], y); b.play('gift');
         this.tweens.add({ targets: b, scale: b.base * 1.12, duration: 300, yoyo: true, repeat: -1 });
       } else if (this.endless && this.elapsed > 20 && this.starCd <= 0 && this.starT <= 0 && Math.random() < 0.03) {
-        const s = this.getObj('star', LANES[rowGift], y); this.starCd = 400;
-        this.tweens.add({ targets: s, angle: 360, duration: 1400, repeat: -1 });
+        this.getObj('star', LANES[rowGift], y); this.starCd = 400;
       } else this.spawnGift(rowGift, y);
       this.lastGiftLane = rowGift;
     }
@@ -474,7 +473,7 @@ class Game extends Phaser.Scene {
   collect(o, i) {
     if (this.endless) { this.collectEndless(o, i); return; }
     this.pickFx.fire(o.x, o.y, this.fever ? 1.4 : 1);
-    this.flyGift(o.texture.key, o.x, o.y);
+    this.bumpHud();
     this.recycleAt(i);
     this.gifts++;
     this.score += this.fever ? 200 : 100;
@@ -540,11 +539,35 @@ class Game extends Phaser.Scene {
     return (this.power && this.power.type === 'double') || (this.ab && this.ab.type === 'ghost') ? 2 : 1;
   }
 
+  // the gift counter in the HUD gives a little hop
+  bumpHud() {
+    if (!this.hudGift) return;
+    this.tweens.killTweensOf(this.hudGift);
+    this.hudGift.setScale(1);
+    this.tweens.add({ targets: this.hudGift, scale: 1.35, duration: 70, yoyo: true });
+  }
+
+  // one combo step up (gifts or a perfect candy chain)
+  comboUp(nm) {
+    this.mult = nm; this.maxMult = Math.max(this.maxMult, nm);
+    Snd.sfx('fever');
+    popText(this, clamp(this.player.x, 30, W - 30), PY - 34, 'COMBO x' + nm + '!', { size: 14, color: nm >= 5 ? FONT_COLORS.red : FONT_COLORS.gold, sw: 4, hold: 450, depth: 121 });
+    this.tweens.add({ targets: this.comboTxt.both(), scale: 2, duration: 120, yoyo: true });
+    if (nm >= 5) this.setOnFire(true);
+  }
+
+  chargeSkill() {
+    if (this.every && !this.ab) {                  // the skill meter doesn't charge while a skill is running
+      this.abCount++;
+      if (this.abCount >= this.every) { this.abCount = 0; this.useSkill(); }
+    }
+  }
+
   earn(n, x, y) {
     if (n <= 0) return;
     this.earned += n;
     if (!this.trial) Prog.addWallet(n);          // trial runs don't pay out
-    if (x !== undefined) {
+    if (x !== undefined && n > 1) {                 // a plain +1 needs no number: the HUD counter bumps
       const dbl = this.power && this.power.type === 'double';
       const p = txt(this, x, y, '+' + n, dbl ? 'gold' : this.mult > 1 ? 'green' : 'gold', dbl ? 1.5 : 1).dep(110);
       this.tweens.add({ targets: p.both(), y: '-=14', alpha: 0, duration: 600, onComplete: () => p.kill() });
@@ -555,16 +578,16 @@ class Game extends Phaser.Scene {
     if (o.kind === 'star') { this.pickFx.fire(o.x, o.y, 2); this.recycleAt(i); this.startStar(); return; }
     if (o.kind === 'biggift') {
       this.pickFx.fire(o.x, o.y, 2.5); this.confetti.explode(24, o.x, o.y);
-      this.flyGift('gift0', o.x, o.y); this.recycleAt(i);
+      this.bumpHud(); this.recycleAt(i);
       Snd.sfx('win');
       this.earn(Math.min(50, 25 * this.giftMul()), this.player.x, PY - 18);
       return;
     }
-    const pat = o.pat;
+    if (o.kind === 'candy') { this.takeCandy(o, i); return; }
     if (o.bossGift) this.bossGiftTaken();
     const myst = o.kind === 'mystery';
-    this.pickFx.fire(o.x, o.y, myst ? 1.8 : 1);
-    if (!myst) this.flyGift(o.texture.key, o.x, o.y);
+    this.pickFx.fire(o.x, o.y, myst ? 1.4 : 1);
+    if (!myst) this.bumpHud();
     this.recycleAt(i);
     if (myst) {
       this.myst++;
@@ -574,32 +597,15 @@ class Game extends Phaser.Scene {
     }
     this.gifts++; this.combo++;
     const nm = Math.min(this.maxCombo, 1 + Math.floor(this.combo / this.comboStep));
-    if (nm > this.mult) {
-      this.mult = nm; this.maxMult = Math.max(this.maxMult, nm);
-      Snd.sfx('fever');
-      // combo-up pops right by the rider like the +gift numbers, just bigger, then floats away
-      popText(this, clamp(this.player.x, 30, W - 30), PY - 34, 'COMBO x' + nm + '!', { size: 14, color: nm >= 5 ? FONT_COLORS.red : FONT_COLORS.gold, sw: 4, hold: 450, depth: 121 });
-      this.tweens.add({ targets: this.comboTxt.both(), scale: 2, duration: 120, yoyo: true });
-      if (nm >= 5) this.setOnFire(true);
-    } else this.giftChime();
+    if (nm > this.mult) this.comboUp(nm);
+    else this.giftChime();
     let n = this.mult * this.giftMul();
     if (this.luck && Math.random() < this.luck) {
       n *= 2;
     }
     n = Math.min(GIFT_CAP, n);                     // one gift never pays more than this
     this.earn(n, this.player.x, PY - 18);
-    if (pat) {                                       // took every gift of a pattern: small bonus
-      pat.got++;
-      if (pat.got === pat.n) {
-        this.earn(5, this.player.x, PY - 40);
-        popText(this, clamp(this.player.x, 34, W - 34), PY - 50, 'HOÀN HẢO!', { size: 10, color: FONT_COLORS.gold, sw: 3, hold: 400, depth: 121 });
-        Snd.sfx('near');
-      }
-    }
-    if (this.every && !this.ab) {                  // the skill meter doesn't charge while a skill is running
-      this.abCount++;
-      if (this.abCount >= this.every) { this.abCount = 0; this.useSkill(); }
-    }
+    this.chargeSkill();
   }
 
   addShield(src) {
@@ -893,7 +899,7 @@ class Game extends Phaser.Scene {
         }
       }
       if (o.kind === 'ramp' || o.kind === 'chasm') { if (!this.over) this.evTouch(o, px, pyc); continue; }
-      const isGift = o.kind === 'gift' || o.kind === 'mystery' || o.kind === 'biggift' || o.kind === 'star';
+      const isGift = o.kind === 'gift' || o.kind === 'mystery' || o.kind === 'biggift' || o.kind === 'star' || o.kind === 'candy';
       // smooth magnet: gifts stay in their lane, then whoosh in one arc when close
       if (attract && isGift && o.y - PY < 78 && o.y > PY - 6 && Math.abs(o.x - px) < 96) {
         o.flying = true;

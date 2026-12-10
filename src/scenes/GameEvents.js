@@ -12,69 +12,126 @@
 const STAR_TIME = 6;
 
 Object.assign(Game.prototype, {
+  // pixel painter for event art: draw with P(), then a dark outline is added around everything
+  evPaint(key, w, h, draw, outline = true) {
+    if (this.textures.exists(key)) return;
+    const t = this.textures.createCanvas(key, w, h), c = t.getContext();
+    const P = (col, x, y, ww = 1, hh = 1) => { c.fillStyle = col; c.fillRect(x, y, ww, hh); };
+    draw(P);
+    if (outline) {
+      const img = c.getImageData(0, 0, w, h), d = img.data, solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 100;
+      const add = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+        if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) add.push([x, y]);
+      add.forEach(([x, y]) => P('#1a0f2e', x, y));
+    }
+    t.refresh();
+  },
+
   evTextures() {
-    if (this.textures.exists('ev_ramp')) return;
-    // ramp (kicker): rises toward the chasm, i.e. down the screen; yellow chevrons point the way
-    let t = this.textures.createCanvas('ev_ramp', 26, 20), c = t.getContext();
-    const P = (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-    for (let y = 0; y < 15; y++) {
-      const inset = Math.max(0, 4 - Math.floor(y / 3)), w = 26 - inset * 2;
-      P('#1a0f2e', inset, y, w, 1);
-      P(y < 2 ? '#8a5a2b' : y < 8 ? '#b5793b' : '#d39a55', inset + 1, y, w - 2, 1);
-    }
-    for (let x = 4; x < 22; x += 5) P('#9a6630', x, 2, 1, 12);               // plank seams
-    [3, 8].forEach(y0 => {                                                   // two chevrons ▼
-      for (let i = 0; i < 4; i++) { P('#f6c945', 9 + i, y0 + i, 1, 2); P('#f6c945', 16 - i, y0 + i, 1, 2); }
+    // ramp: a packed-snow kicker rising toward the chasm (down the screen), flags at the corners
+    this.evPaint('ev_ramp', 30, 24, P => {
+      for (let y = 3; y < 17; y++) {
+        const half = 9 + Math.floor((y - 3) / 3), x0 = 15 - half;
+        P(y < 7 ? '#e6edf8' : y < 12 ? '#f2f6fc' : '#ffffff', x0, y, half * 2, 1);
+        P('#b8c8e8', x0, y, 1, 1); P('#b8c8e8', x0 + half * 2 - 1, y, 1, 1);
+      }
+      P('#ffffff', 2, 17, 26, 1);                                             // crest
+      P('#9db8d9', 2, 18, 26, 3); P('#7f9cc8', 2, 21, 26, 1);                 // front wall of snow
+      [5, 10].forEach(y0 => { for (let i = 0; i < 4; i++) { P('#f6c945', 11 + i, y0 + i, 1, 2); P('#f6c945', 18 - i, y0 + i, 1, 2); } });
+      [[1, 1], [28, 1]].forEach(([x]) => { P('#5a3a1a', x, 1, 1, 15); });      // flag poles
+      P('#e8344a', 2, 1, 3, 2); P('#e8344a', 2, 3, 2, 1);                      // flags point inward
+      P('#e8344a', 25, 1, 3, 2); P('#e8344a', 26, 3, 2, 1);
     });
-    P('#1a0f2e', 0, 15, 26, 5);                                              // front face
-    for (let x = 1; x < 25; x += 4) { P('#e8344a', x, 16, 2, 3); P('#f6c945', x + 2, 16, 2, 3); }
-    t.refresh();
-    // the chasm: icy ragged lips, a deep dark crevasse in between (full screen width)
-    t = this.textures.createCanvas('ev_chasm', W, 34); c = t.getContext();
-    const r = seeded(9);
-    for (let x = 0; x < W; x++) {
-      const top = 3 + ((r() * 3) | 0), bot = 30 - ((r() * 3) | 0);
-      P('#0b0717', x, top, 1, bot - top);
-      P('#1d1442', x, top + 2, 1, 6); P('#140d2e', x, top + 8, 1, 4);
-      P('#1d1442', x, bot - 6, 1, 4);
-      P('#cfe0f2', x, top - 2, 1, 2); P('#8f96cc', x, top, 1, 2);       // icy upper lip
-      P('#ffffff', x, bot, 1, 2); P('#9db8d9', x, bot - 1, 1, 1);       // lit lower lip
-      if (x % 7 === 0) P('#62b6e0', x, top + 1, 1, 3);                 // icicles
-    }
-    t.refresh();
-    // icicle (points down) and the shadow that warns where it will land
-    t = this.textures.createCanvas('ev_icicle', 9, 18); c = t.getContext();
-    const ice = ['..kkkkk..', '.kwwbbbk.', '.kwbbbbk.', '..kwbbk..', '..kwbbk..', '..kwbk...', '..kwbk...', '...kbk...',
-      '...kbk...', '...kbk...', '...kbk...', '....k....', '....k....'];
-    const icol = { k: '#1a0f2e', w: '#ffffff', b: '#9fd8ff' };
-    ice.forEach((row, y) => [...row].forEach((ch, x) => { if (icol[ch]) P(icol[ch], x, y + 2); }));
-    t.refresh();
-    t = this.textures.createCanvas('ev_shade', 16, 6); c = t.getContext();
-    P('rgba(26,15,46,0.45)', 3, 0, 10, 6); P('rgba(26,15,46,0.45)', 0, 1, 16, 4); P('rgba(26,15,46,0.35)', 5, 1, 6, 4);
-    t.refresh();
-    // galloping reindeer, two frames (legs together / apart), facing right
-    const deer = f => {
-      const tt = this.textures.createCanvas('ev_deer' + f, 18, 15), cc = tt.getContext();
-      const Q = (col, x, y, w = 1, h = 1) => { cc.fillStyle = col; cc.fillRect(x, y, w, h); };
-      const legs = f ? [[4, 11], [6, 12], [11, 12], [13, 11]] : [[5, 11], [6, 11], [12, 11], [13, 11]];
-      Q('#1a0f2e', 2, 5, 13, 7); Q('#1a0f2e', 13, 1, 5, 6);              // outline body + head
-      Q('#9a6630', 3, 6, 11, 5); Q('#c8955a', 4, 9, 9, 2);              // body, belly
-      Q('#9a6630', 14, 2, 3, 4); Q('#e8344a', 17, 4, 1, 2);             // head, red nose
-      Q('#ffffff', 15, 3, 1, 1);                                          // eye
-      Q('#c8955a', 13, 0, 1, 2); Q('#c8955a', 15, 0, 1, 2); Q('#c8955a', 12, 0, 2, 1); Q('#c8955a', 15, 0, 2, 1);   // antlers
-      Q('#ffffff', 2, 6, 2, 2);                                           // tail
-      legs.forEach(([x, h]) => { Q('#1a0f2e', x, h, 1, 15 - h); Q('#6b4420', x, h, 1, 14 - h); });
-      tt.refresh();
+    // chasm: an overhanging snow cornice with icicles, deep icy walls, a lit far lip
+    this.evPaint('ev_chasm', W, 44, P => {
+      for (let x = 0; x < W; x++) {
+        const yb1 = 7 + Math.round(2 * Math.sin(x * 0.35) + 1.5 * Math.sin(x * 0.13));
+        const yb2 = 34 + Math.round(1.5 * Math.sin(x * 0.27 + 1));
+        P('#ffffff', x, 0, 1, yb1 - 1); P('#dfe8f5', x, yb1 - 2, 1, 1); P('#b8c8e8', x, yb1 - 1, 1, 1);
+        const span = yb2 - yb1;
+        for (let y = yb1; y < yb2; y++) {
+          const f = (y - yb1) / span, edge = (x + y) % 2 === 0;
+          const bands = [[0.12, '#8fa8d8'], [0.26, '#62789f'], [0.45, '#3a3f6e'], [0.7, '#1d1442'], [0.86, '#0b0717'], [1, '#2a3566']];
+          let k = bands.findIndex(b => f < b[0]); if (k < 0) k = bands.length - 1;
+          const prevEdge = k > 0 && f - bands[k - 1][0] < 0.05 && edge;
+          P(prevEdge ? bands[k - 1][1] : bands[k][1], x, y);
+        }
+        P('#46549a', x, yb2 - 1, 1, 1);
+        P('#ffffff', x, yb2, 1, 44 - yb2); P('#dfe8f5', x, 42, 1, 2);        // far lip
+        if ((x * 7) % 11 === 0) {                                              // icicles under the cornice
+          const L = 2 + (x % 4);
+          for (let i = 0; i < L; i++) P(i === L - 1 ? '#9fd8ff' : '#e6f4ff', x, yb1 + i, 1, 1);
+        }
+      }
+    }, false);
+    // ice: a shard cluster planted in a snow mound, the falling shard, the landing target
+    const crystal = (P, cx, tip, base, hw) => {
+      for (let y = tip; y < base; y++) {
+        const w = Math.min(hw, 1 + Math.floor((y - tip) / 2));
+        for (let x = cx - w + 1; x <= cx + w; x++) P(x === cx - w + 1 ? '#ffffff' : x > cx ? '#62b6e0' : '#9fd8ff', x, y);
+      }
     };
-    deer(0); deer(1);
+    this.evPaint('ev_shard', 18, 24, P => {
+      crystal(P, 4, 9, 19, 2); crystal(P, 13, 7, 19, 2); crystal(P, 8, 1, 20, 3);
+      P('#ffffff', 1, 18, 16, 3); P('#dfe8f5', 2, 21, 14, 1); P('#b8c8e8', 3, 22, 12, 1);   // snow mound
+      P('#ffffff', 0, 19, 1, 2); P('#ffffff', 17, 19, 1, 2);
+    });
+    this.evPaint('ev_shardfall', 8, 16, P => {
+      for (let y = 0; y < 14; y++) {
+        const w = Math.max(1, 3 - Math.floor(y / 4));
+        for (let x = 4 - w; x < 4 + w; x++) P(x === 4 - w ? '#ffffff' : x >= 4 ? '#62b6e0' : '#9fd8ff', x, y);
+      }
+    });
+    this.evPaint('ev_target', 20, 9, P => {
+      for (let y = 0; y < 9; y++) for (let x = 0; x < 20; x++) {
+        const d = Math.pow((x - 9.5) / 9.5, 2) + Math.pow((y - 4) / 4, 2);
+        if (d > 0.62 && d <= 1) P('#3aa8e0', x, y);
+      }
+      P('#3aa8e0', 9, 2, 2, 5); P('#3aa8e0', 6, 4, 8, 1);
+    }, false);
+    // star (white so it can flash through colours), candy cane, the gift thief on his sled
+    this.evPaint('ev_star', 15, 14, P => {
+      const rows = ['......w......', '.....www.....', '.....www.....', 'wwwwwwwwwwwww', '.wwwwwwwwwww.',
+        '..wwwwwwwww..', '...wwwwwww...', '...wwwwwwww..', '..wwww.wwww..', '..www...www..', '.ww.......ww.'];
+      rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'w') P(x > 6 && y > 4 ? '#dcdcea' : '#ffffff', x + 1, y + 1); }));
+    });
+    this.evPaint('ev_candy', 10, 15, P => {
+      const stripe = (x, y) => ((x + y) % 4 < 2 ? '#e8344a' : '#ffffff');
+      for (let y = 4; y < 14; y++) for (let x = 5; x < 7; x++) P(stripe(x, y), x, y);
+      [[3, 1], [4, 1], [5, 1], [6, 2], [7, 2], [7, 3], [6, 3], [2, 2], [2, 3], [3, 2], [2, 4], [2, 5], [3, 5]].forEach(([x, y]) => P(stripe(x, y), x, y));
+      P('#ffffff', 5, 4, 1, 1);
+    });
+    const thief = (P, throwing) => {
+      P('#f6c945', 3, 28, 27, 1); P('#f6c945', 30, 25, 1, 3); P('#f6c945', 31, 24, 1, 1);   // runners
+      P('#c8323c', 2, 21, 28, 6); P('#8a1e28', 2, 21, 28, 1); P('#e8505a', 3, 22, 26, 1);   // sled
+      P('#8a5a2b', 3, 10, 10, 12); P('#6b4420', 11, 10, 2, 12); P('#6b4420', 6, 8, 4, 2);   // sack
+      P('#9a4ad8', 3, 4, 5, 5); P('#f6c945', 5, 4, 1, 5); P('#f6c945', 3, 6, 5, 1);         // stolen gifts
+      P('#3fa060', 8, 5, 4, 4); P('#f6c945', 9, 5, 1, 4);
+      P('#3a5a8a', 15, 13, 12, 8); P('#2a4068', 24, 13, 3, 8);                              // coat
+      P('#e8344a', 16, 12, 10, 2); P('#ffffff', 18, 12, 1, 2); P('#ffffff', 22, 12, 1, 2);  // striped scarf
+      P('#f2c9a0', 16, 4, 10, 8);                                                            // face
+      P('#2b2b3a', 15, 1, 12, 4); P('#62b6e0', 15, 3, 12, 1); P('#ffffff', 20, 0, 2, 1);    // beanie + pom
+      P('#111111', 15, 6, 12, 3); P('#ffffff', 17, 7, 2, 1); P('#ffffff', 22, 7, 2, 1);     // bandit mask
+      P('#6b2b2b', 18, 10, 5, 1); P('#ffffff', 21, 10, 1, 1);                                // smirk
+      P('#3a5a8a', 12, 14, 3, 5); P('#6b4420', 12, 19, 3, 2);                                // left arm on the sled
+      if (throwing) { P('#3a5a8a', 27, 4, 3, 10); P('#6b4420', 27, 1, 3, 3); }               // right arm up
+      else { P('#3a5a8a', 27, 14, 3, 5); P('#6b4420', 27, 19, 3, 2); }
+    };
+    this.evPaint('ev_thief0', 34, 31, P => thief(P, false));
+    this.evPaint('ev_thief1', 34, 31, P => thief(P, true));
+    // galloping reindeer, two frames (legs together / apart), facing right
+    const deer = (P, f) => {
+      const legs = f ? [[4, 11], [6, 12], [11, 12], [13, 11]] : [[5, 11], [6, 11], [12, 11], [13, 11]];
+      P('#9a6630', 3, 6, 11, 5); P('#c8955a', 4, 9, 9, 2);
+      P('#9a6630', 14, 2, 3, 4); P('#e8344a', 17, 4, 1, 2); P('#ffffff', 15, 3, 1, 1);
+      P('#c8955a', 13, 0, 1, 2); P('#c8955a', 15, 0, 1, 2); P('#c8955a', 12, 0, 2, 1); P('#c8955a', 15, 0, 2, 1);
+      P('#ffffff', 2, 6, 2, 2);
+      legs.forEach(([x, h]) => P('#6b4420', x, h, 1, 14 - h));
+    };
+    this.evPaint('ev_deer0', 19, 16, P => deer(P, 0));
+    this.evPaint('ev_deer1', 19, 16, P => deer(P, 1));
     if (!this.anims.exists('deerRun')) this.anims.create({ key: 'deerRun', frames: [{ key: 'ev_deer0' }, { key: 'ev_deer1' }], frameRate: 10, repeat: -1 });
-    // the star pickup: chunky 5-point pixel star
-    t = this.textures.createCanvas('ev_star', 13, 13); c = t.getContext();
-    const rows = ['.....k.......', '....kyk......', '....kyk......', 'kkkkkywkkkkk.', 'kyyyywwyyyyk.',
-      '.kyyywyyyyk..', '..kyyyyyyk...', '..kyyykyyk...', '.kyyk.kyyk...', '.kyk...kyk...', 'kkk.....kkk..'];
-    const col = { k: '#1a0f2e', y: '#f6c945', w: '#ffffff' };
-    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) P(col[ch], x, y + 1); }));
-    t.refresh();
   },
 
   evInit() {
@@ -107,7 +164,7 @@ Object.assign(Game.prototype, {
     if (m >= this.nextBossM && inStage > 80 && inStage < 300) { this.startBoss(); this.nextRow += 60; return true; }
     if (m >= 1000 && Math.random() < 0.08) { this.spawnIcicles(y); return true; }
     if (m >= 500 && Math.random() < 0.07) { this.spawnHerd(y); return true; }
-    if (this.elapsed > 8 && Math.random() < 0.22) { this.spawnPattern(y, false); return true; }
+    if (this.elapsed > 8 && Math.random() < 0.12) { this.spawnPattern(y, false); return true; }
     return false;
   },
 
@@ -118,7 +175,8 @@ Object.assign(Game.prototype, {
     return g;
   },
 
-  // line / zigzag / dodge; giftsOnly = during the star (no obstacles, back-to-back patterns)
+  // line / zigzag / dodge chains of candy canes (gifts during the star); candies charge the skill
+  // meter, taking the whole chain steps the combo up
   spawnPattern(y, giftsOnly) {
     const d = this.diff, v = Math.max(120, this.speed);
     const kind = giftsOnly ? pick(['line', 'zig', 'zig']) : (Math.random() < 0.55 - 0.3 * d ? 'line' : pick(['zig', 'dodge']));
@@ -126,21 +184,39 @@ Object.assign(Game.prototype, {
     let lanes, sp, block = null;
     if (kind === 'line') {
       const L = (Math.random() * 3) | 0;
-      lanes = [L, L, L, L, L, L]; sp = Math.max(24, v * 0.11);
-      if (!giftsOnly) block = { lane: pick([0, 1, 2].filter(l => l !== L)), at: 2.5 };
+      lanes = [L, L, L, L, L]; sp = Math.max(24, v * 0.11);
+      if (!giftsOnly) block = { lane: pick([0, 1, 2].filter(l => l !== L)), at: 2 };
     } else if (kind === 'zig') {
-      const s = Math.random() < 0.5 ? 0 : 2, o = 2 - s;
-      lanes = [s, 1, o, 1, s, 1]; sp = clamp(v * 0.3, 40, 80);
+      const s0 = Math.random() < 0.5 ? 0 : 2, o = 2 - s0;
+      lanes = [s0, 1, o, 1, s0]; sp = clamp(v * 0.3, 40, 80);
     } else {
       const L = (Math.random() * 3) | 0, S = L === 1 ? pick([0, 2]) : 1;
-      lanes = [L, L, S, S, L, L]; sp = clamp(v * 0.24, 32, 64);
-      block = { lane: L, at: 2.5 };
+      lanes = [L, S, S, S, L]; sp = clamp(v * 0.24, 32, 64);
+      block = { lane: L, at: 2 };
     }
-    lanes.forEach((l, i) => { this.plainGift(l, y + i * sp, pat); if (pat) pat.n++; });
+    lanes.forEach((l, i) => {
+      if (giftsOnly) this.plainGift(l, y + i * sp);
+      else { const c = this.getObj('candy', LANES[l], y + i * sp); c.pat = pat; pat.n++; }
+    });
     if (block) this.getObj(pick(['tree', 'rock', 'snowman']), LANES[block.lane], y + block.at * sp);
     this.lastGiftLane = lanes[lanes.length - 1];
     this.prevFree = [0, 1, 2];
     this.nextRow += (lanes.length - 1) * sp + (giftsOnly ? sp : 90);
+  },
+
+  takeCandy(o, i) {
+    const pat = o.pat;
+    this.sparkle.explode(4, o.x, o.y);
+    this.recycleAt(i);
+    Snd.sfx('blip');
+    this.chargeSkill();
+    if (pat && ++pat.got === pat.n) {                  // whole chain: one combo step up
+      popText(this, clamp(this.player.x, 34, W - 34), PY + 24, 'HOÀN HẢO!', { size: 10, color: FONT_COLORS.gold, sw: 3, hold: 400, depth: 121 });
+      if (this.mult < this.maxCombo) {
+        this.combo = Math.max(this.combo, this.mult * this.comboStep);
+        this.comboUp(this.mult + 1);
+      } else Snd.sfx('near');
+    }
   },
 
   // right after a stage gate: a heart of gifts, then a short line, no obstacles
@@ -169,17 +245,17 @@ Object.assign(Game.prototype, {
     this.nextRow += 140 + 120;
   },
 
-  // icicle rain: 4-5 drops on alternating lanes; each shows its shadow first
+  // icicle rain: a blue target ring on the snow, then an ice shard falls and plants itself there
   spawnIcicles(y) {
     const n = 4 + (Math.random() < 0.5 ? 1 : 0), sp = clamp(this.speed * 0.45, 60, 110);
     let l = (Math.random() * 3) | 0;
     for (let i = 0; i < n; i++) {
-      const s = this.getObj('icemark', LANES[l], y + i * sp).setDepth(39).setAlpha(0.5).setScale(0.9);
+      const s = this.getObj('icemark', LANES[l], y + i * sp).setDepth(39).setAlpha(0.35);
       s.dropped = false;
       if (Math.random() < 0.5) this.plainGift(pick([0, 1, 2].filter(x => x !== l)), y + i * sp);
       l = pick([0, 1, 2].filter(x => x !== l));
     }
-    if (!this.iceWarned) { this.iceWarned = true; this.notice('MƯA BĂNG! Né bóng đen trên tuyết', FONT_COLORS.ice); }
+    if (!this.iceWarned) { this.iceWarned = true; this.notice('MƯA BĂNG! Tránh vòng xanh trên tuyết', FONT_COLORS.ice); }
     this.prevFree = [0, 1, 2];
     this.nextRow += (n - 1) * sp + 100;
   },
@@ -197,16 +273,17 @@ Object.assign(Game.prototype, {
     this.nextRow += 130;
   },
 
-  // ---------------------------------------------------- the Joker boss
+  // ---------------------------------------------------- the boss: Kẻ Trộm Quà (the gift thief)
+  // He sleds ahead at the bottom of the screen; each beat he does ONE thing: throws a bomb into a
+  // lane (often yours) or tosses back a stolen purple gift into a lane that has no fresh bomb.
   startBoss() {
     this.nextBossM = this.meters() + 1500;
-    // the villain from the story, his portrait rising from the bottom edge (not the player's sprite)
-    const spr = this.add.image(W / 2, H + 50, 'por_laugh').setOrigin(0.5, 1).setScale(0.5).setDepth(60);
+    const spr = this.add.image(W / 2, H + 60, 'ev_thief0').setOrigin(0.5, 1).setScale(1.5).setDepth(60);
     const label = vtxt(this, W / 2, H - 50, '0/10', { size: 10, color: FONT_COLORS.gold, sw: 3 }).setDepth(61);
-    this.boss = { spr, label, t: 16, got: 0, need: 10, throwT: 1.6, dropT: 0.9, lane: 1, moveT: 0, leaving: false };
-    this.tweens.add({ targets: spr, y: H + 4, duration: 700, ease: 'Back.easeOut' });
-    this.notice('TRÙM JOKER! Nhặt 10 quà tím của hắn', FONT_COLORS.red, true);
-    Snd.sfx('v_laugh');
+    this.boss = { spr, label, t: 18, got: 0, need: 10, actT: 1.4, lane: 1, moveT: 0, leaving: false, bombs: [] };
+    this.tweens.add({ targets: spr, y: H + 2, duration: 700, ease: 'Back.easeOut' });
+    this.notice('KẺ TRỘM QUÀ! Nhặt lại 10 hộp quà tím', FONT_COLORS.red, true);
+    Snd.sfx('v_giggle');
     this.musicMood();
   },
 
@@ -214,34 +291,37 @@ Object.assign(Game.prototype, {
     const b = this.boss;
     if (!b || b.leaving) return;
     b.t -= dt;
-    b.label.setPosition(b.spr.x, b.spr.y - 50).setText(b.got + '/' + b.need);
+    b.label.setPosition(b.spr.x, b.spr.y - 60).setText(b.got + '/' + b.need);
     b.spr.angle = Math.sin(this.time.now / 260) * 3;
-    // drift between lanes
     b.moveT -= dt;
     if (b.moveT <= 0) {
-      b.moveT = rnd(0.8, 1.4);
+      b.moveT = rnd(0.9, 1.5);
       b.lane = pick([0, 1, 2].filter(l => l !== b.lane));
       this.tweens.add({ targets: b.spr, x: LANES[b.lane], duration: 380, ease: 'Sine.easeInOut' });
     }
-    // throw a bomb into a lane (often yours): a red marker first, then the bomb lands there
-    b.throwT -= dt;
-    if (b.throwT <= 0) {
-      b.throwT = Phaser.Math.Linear(1.5, 0.95, this.diff);
-      const l = Math.random() < 0.6 ? this.lane : (Math.random() * 3) | 0;
-      const bomb = this.getObj('bomb', b.spr.x, b.spr.y - 30);
-      b.spr.setTexture('por_smug'); this.time.delayedCall(300, () => { if (b.spr.active && !b.leaving) b.spr.setTexture('por_laugh'); });
-      bomb.flying = true;
-      this.tweens.add({ targets: bomb, x: LANES[l], y: H - 80, duration: 420, ease: 'Quad.easeOut', onComplete: () => { bomb.flying = false; } });
-      Snd.sfx('tick');
-    }
-    // drop a purple boss gift
-    b.dropT -= dt;
-    if (b.dropT <= 0) {
-      b.dropT = rnd(0.7, 1.1);
-      const g = this.getObj('gift', b.spr.x, b.spr.y - 30); g.play('giftP'); g.bossGift = true;
-      g.flying = true;
-      const l = pick([0, 1, 2]);
-      this.tweens.add({ targets: g, x: LANES[l], y: H - 90, duration: 380, ease: 'Quad.easeOut', onComplete: () => { g.flying = false; } });
+    b.actT -= dt;
+    if (b.actT <= 0) {
+      b.actT = Phaser.Math.Linear(0.8, 0.55, this.diff);
+      const now = this.time.now;
+      b.bombs = b.bombs.filter(x => now - x.t < 900);
+      const bombLanes = b.bombs.map(x => x.lane);
+      const giftLanes = [0, 1, 2].filter(l => bombLanes.indexOf(l) < 0);
+      const doGift = giftLanes.length && (Math.random() < 0.55 || b.lastAct === 'bomb' && Math.random() < 0.5);
+      b.spr.setTexture('ev_thief1');
+      this.time.delayedCall(260, () => { if (b.spr.active) b.spr.setTexture('ev_thief0'); });
+      let o, l;
+      if (doGift) {
+        l = pick(giftLanes);
+        o = this.getObj('gift', b.spr.x, b.spr.y - 34); o.play('giftP'); o.bossGift = true;
+        b.lastAct = 'gift';
+      } else {
+        l = Math.random() < 0.6 ? this.lane : (Math.random() * 3) | 0;
+        o = this.getObj('bomb', b.spr.x, b.spr.y - 34);
+        b.bombs.push({ lane: l, t: now });
+        b.lastAct = 'bomb'; Snd.sfx('tick');
+      }
+      o.flying = true;
+      this.tweens.add({ targets: o, x: LANES[l], y: H - 86, duration: 400, ease: 'Quad.easeOut', onComplete: () => { o.flying = false; } });
     }
     if (b.got >= b.need) this.endBoss(true);
     else if (b.t <= 0) this.endBoss(false);
@@ -255,13 +335,13 @@ Object.assign(Game.prototype, {
 
   endBoss(won) {
     const b = this.boss; b.leaving = true;
-    b.spr.setTexture(won ? 'por_sad' : 'por_sly');
     if (won) {
       Snd.sfx('win');
       for (let i = 0; i < 3; i++) this.time.delayedCall(i * 160, () => this.confetti.explode(26, rnd(40, W - 40), H - 60));
       this.earn(50, this.player.x, PY - 24);
-      this.notice('ĐÁNH BẠI JOKER! +50 quà', FONT_COLORS.green, true);
-    } else this.notice('Joker chạy mất rồi...', FONT_COLORS.white, true);
+      this.notice('BẮT ĐƯỢC KẺ TRỘM! +50 quà', FONT_COLORS.green, true);
+      this.tweens.add({ targets: b.spr, angle: 540, duration: 700 });
+    } else { this.notice('Kẻ trộm chạy mất rồi...', FONT_COLORS.white, true); Snd.sfx('v_giggle'); }
     this.tweens.add({ targets: [b.spr, b.label], y: '+=90', alpha: 0, duration: 700, ease: 'Quad.easeIn',
       onComplete: () => { b.spr.destroy(); b.label.destroy(); if (this.boss === b) this.boss = null; this.musicMood(); } });
     this.nextRow = this.dist + 60;
@@ -301,7 +381,8 @@ Object.assign(Game.prototype, {
     const half = air * 500;
     this.tweens.add({ targets: this.player, y: this.baseY - 18, scale: 1.35, duration: half, yoyo: true, ease: 'Quad.easeOut' });
     this.tweens.add({ targets: this.shadow, scale: 0.55, duration: half, yoyo: true });
-    if (fromRamp) this.sparkle.explode(10, this.player.x, PY + 8);
+    if (fromRamp) this.sparkle.explode(8, this.player.x, PY + 8);
+    this.time.delayedCall(air * 1000, () => { if (!this.over) { this.puff.explode(10, this.player.x, PY + 10); Snd.sfx('smash'); } });
   },
 
   // ---------------------------------------------------- the star
@@ -347,7 +428,7 @@ Object.assign(Game.prototype, {
     };
     const acts = [
       ['VỰC', room(y => { this.nextChasmM = 0; this.spawnChasm(y); })],
-      ['SAO', room(() => { const s = this.getObj('star', LANES[this.lane], H - 40); this.tweens.add({ targets: s, angle: 360, duration: 1400, repeat: -1 }); })],
+      ['SAO', room(() => this.getObj('star', LANES[this.lane], H - 40))],
       ['QUÀ TO', room(() => { const b = this.getObj('biggift', LANES[this.lane], H - 40); b.play('gift'); })],
       ['XẾP HÌNH', room(y => this.spawnPattern(y, false))],
       ['ĐƯỜNG HẦM', room(y => this.spawnTunnel(y))],
@@ -378,26 +459,39 @@ Object.assign(Game.prototype, {
   evUpdate(dt) {
     if (this.starCd > 0) this.starCd -= this.speed * dt / 10;
     this.bossUpdate(dt);
-    // icicles: when a shadow gets close it grows, then the icicle drops onto it
+    // ice: the target ring pulses as it nears, then a shard falls and plants itself in the snow
+    const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 90);
     for (let i = this.active.length - 1; i >= 0; i--) {
       const s = this.active[i];
-      if (!s || s.kind !== 'icemark' || s.dropped) continue;
-      if (s.y < PY + 210) s.setScale(Math.min(1.5, s.scaleX + dt * 1.4)).setAlpha(Math.min(0.9, s.alpha + dt));
-      if (s.y < PY + 140) {
+      if (!s) continue;
+      if (s.kind === 'star') {                         // the star flashes through the rainbow
+        const cols = [0xff3b4e, 0xffb13b, 0xf6c945, 0x7be08f, 0x62b6e0, 0xc38bff];
+        s.setTint(cols[Math.floor(this.time.now / 90) % cols.length]).setScale(s.base * (1 + 0.08 * Math.sin(this.time.now / 120)));
+        if (Math.random() < dt * 5) this.sparkle.explode(1, s.x + rnd(-8, 8), s.y + rnd(-8, 8));
+        continue;
+      }
+      if (s.kind !== 'icemark' || s.dropped) continue;
+      if (s.y < PY + 230) s.setAlpha(0.45 + 0.5 * pulse);
+      if (s.y < PY + 150) {
         s.dropped = true;
-        const ic = this.getObj('icicle', s.x, s.y - 4);
-        ic.hit = true; ic.drop = 70;                    // harmless while falling
+        const ic = this.getObj('icicle', s.x, s.y - 6).setVisible(false);
+        ic.hit = true; ic.drop = 90; ic.mark = s;          // harmless while falling
+        ic.fall = this.add.image(s.x, s.y - 96, 'ev_shardfall').setDepth(45).setScale(1.5);
         this.drops.push(ic);
+        Snd.sfx('fall');
       }
     }
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const ic = this.drops[i];
-      if (!ic.active || ic.kind !== 'icicle') { this.drops.splice(i, 1); continue; }
-      ic.drop -= dt * 320;
-      ic.setOrigin(0.5, 1 + Math.max(0, ic.drop) / (18 * ic.scaleY));
+      if (!ic.active || ic.kind !== 'icicle') { if (ic.fall) ic.fall.destroy(); this.drops.splice(i, 1); continue; }
+      ic.drop -= dt * 360;
+      ic.fall.setPosition(ic.x, ic.y - Math.max(0, ic.drop) - 6);
       if (ic.drop <= 0) {
-        ic.setOrigin(0.5, 1); ic.hit = false; this.drops.splice(i, 1);
-        this.puff.explode(8, ic.x, ic.y); Snd.sfx('smash');
+        ic.fall.destroy(); ic.fall = null;
+        ic.setVisible(true); ic.hit = false; this.drops.splice(i, 1);
+        if (ic.mark && ic.mark.active) ic.mark.setVisible(false);
+        this.puff.explode(10, ic.x, ic.y + 6); Snd.sfx('smash');
+        this.tweens.add({ targets: ic, scaleY: { from: 0.6, to: 1 }, duration: 160, ease: 'Back.easeOut' });
       }
     }
     if (this.starT > 0) {

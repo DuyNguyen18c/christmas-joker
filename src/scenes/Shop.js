@@ -139,7 +139,7 @@ class Shop extends Phaser.Scene {
           const b = cosBurst(this, c, 3);
           b.list.forEach(o => this.keep(o));
           this.keep(this.add.image(cx, cy, 'gift0').setDepth(3));
-          this.keep(this.time.addEvent({ delay: 1200, loop: true, startAt: 700 + i * 180, callback: () => b.fire(cx, cy, 0.6) }));
+          this.keep(this.time.addEvent({ delay: 1200, loop: true, startAt: 700 + i * 180, callback: () => b.fire(cx, cy, 1.5) }));
         }
         this.keep(vtxt(this, cx, y + 30, c.name, { size: 8, stroke: null, color: FONT_COLORS.white }).setDepth(3));
         this.keep(vtxt(this, cx, y + 39, on ? '✓ ĐANG DÙNG' : has ? 'đã có' : c.price + ' quà',
