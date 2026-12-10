@@ -16,11 +16,13 @@ def outline(im):
                 add.append((x,y))
     for x,y in add: px[x,y]=F('k')
     return im
-def draw(state):
+def draw(state, flap=False):
     im=Image.new('RGBA',(W,H),(0,0,0,0)); d=ImageDraw.Draw(im)
     # ---- wings (top view, spread wide, tips swept forward like claws)
     for side in (0,1):
-        mp=(lambda p:p) if side==0 else mirror
+        # flap: wings drawn a little narrower and lower (second animation frame)
+        fold=(lambda pts:[(44-(44-x)*0.78, y+5+(52-y)*0.12) for x,y in pts]) if flap else (lambda pts:pts)
+        mp=(lambda p:fold(p)) if side==0 else (lambda p:mirror(fold(p)))
         mem=[(44,52),(30,40),(14,30),(4,22),(8,36),(2,44),(10,50),(4,60),(16,62),(14,72),(28,68),(40,66)]
         d.polygon(mp(mem),fill=F('m'))
         # membrane shading bands
@@ -79,3 +81,4 @@ OUT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'ar
 os.makedirs(OUT,exist_ok=True)
 for st in ('idle','charge','breath','stun'):
     draw(st).save(os.path.join(OUT,f'dragon_{st}.png'))
+draw('idle', True).save(os.path.join(OUT,'dragon_flap.png'))
