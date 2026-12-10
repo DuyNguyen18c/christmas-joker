@@ -120,6 +120,10 @@ Object.assign(Game.prototype, {
     };
     this.evPaint('ev_thief0', 34, 31, P => thief(P, false));
     this.evPaint('ev_thief1', 34, 31, P => thief(P, true));
+    this.evPaint('ev_goldball', 12, 12, P => {
+      P('#f6c945', 2, 1, 8, 10); P('#f6c945', 1, 2, 10, 8); P('#e0a020', 6, 6, 4, 4); P('#e0a020', 3, 8, 5, 2);
+      P('#fff3c4', 3, 2, 3, 3); P('#ffffff', 3, 3, 1, 1);
+    });
     // galloping reindeer, two frames (legs together / apart), facing right
     const deer = (P, f) => {
       const legs = f ? [[4, 11], [6, 12], [11, 12], [13, 11]] : [[5, 11], [6, 11], [12, 11], [13, 11]];
@@ -139,7 +143,7 @@ Object.assign(Game.prototype, {
     this.tunnelPending = false;
     this.nextChasmM = 550 + rnd(0, 150);
     this.nextBossM = 1500;
-    this.boss = null; this.bossPending = false;
+    this.boss = null; this.bossPending = false; this.bossN = 0; this.beamG = null;
     this.drops = [];
     this.rainbow = 0;
     this.starTrail = this.add.particles(0, 0, 'px_star', { speedY: { min: -70, max: -30 }, speedX: { min: -20, max: 20 }, lifespan: 600,
@@ -282,58 +286,179 @@ Object.assign(Game.prototype, {
     this.nextRow += 130;
   },
 
-  // ---------------------------------------------------- the boss: Kẻ Trộm Quà (the gift thief)
-  // He sleds ahead at the bottom of the screen; each beat he does ONE thing: throws a bomb into a
-  // lane (often yours) or tosses back a stolen purple gift into a lane that has no fresh bomb.
-  startBoss() {
+  // ---------------------------------------------------- bosses
+  // Encounters alternate: Kẻ Trộm Quà (gift thief) then Rồng Băng (ice dragon), each round a level
+  // harder (more gifts to win back, faster beats, nastier skills, bigger reward). Both drop purple
+  // gifts to collect and, now and then, a golden snowball: grab it to stun the boss for 2 s.
+  startBoss(type) {
     this.nextBossM = Math.max(this.nextBossM, this.meters() + 1500);
-    const spr = this.add.image(W / 2, H + 60, 'ev_thief0').setOrigin(0.5, 1).setScale(1.5).setDepth(60);
-    const label = vtxt(this, W / 2, H - 50, '0/10', { size: 10, color: FONT_COLORS.gold, sw: 3 }).setDepth(61);
-    this.boss = { spr, label, t: 18, got: 0, need: 10, actT: 1.4, lane: 1, moveT: 0, leaving: false, bombs: [] };
-    this.tweens.add({ targets: spr, y: H + 2, duration: 700, ease: 'Back.easeOut' });
-    this.notice('KẺ TRỘM QUÀ! Nhặt lại 10 hộp quà tím', FONT_COLORS.red, true);
-    Snd.sfx('v_giggle');
+    const n = this.bossN = (this.bossN || 0) + 1;
+    type = type || (n % 2 ? 'thief' : 'dragon');
+    const level = Math.floor((n - 1) / 2);
+    const need = Math.min(16, 10 + 2 * level), reward = Math.min(125, 50 + 25 * level);
+    const dragon = type === 'dragon';
+    const spr = this.add.image(W / 2, H + 120, dragon ? 'bs_dragon_idle' : 'ev_thief0').setOrigin(0.5, 1)
+      .setScale(dragon ? 1 : 1.5).setDepth(60);
+    const label = vtxt(this, W / 2, H - 50, '0/' + need, { size: 10, color: FONT_COLORS.gold, sw: 3 }).setDepth(61);
+    this.boss = { type, level, spr, label, t: dragon ? 22 : 18, got: 0, need, reward, actT: 1.4, lane: 1, moveT: 0,
+      leaving: false, bombs: [], stunT: 0, ballT: 5, rage: false, skill: null };
+    this.beamG = this.beamG || this.add.graphics().setDepth(58);
+    this.tweens.add({ targets: spr, y: dragon ? H + 28 : H + 2, duration: 800, ease: 'Back.easeOut' });
+    this.notice(dragon ? 'RỒNG BĂNG: Hơi thở băng + Gai băng' : 'KẺ TRỘM QUÀ! Nhặt lại ' + need + ' hộp quà tím', FONT_COLORS.red, true);
+    Snd.sfx(dragon ? 'v_roar' : 'v_giggle');
     this.musicMood();
+  },
+
+  // the boss tosses something (bomb / purple gift / golden snowball) into a lane in front of him
+  bossToss(kind, lane) {
+    const b = this.boss, top = b.spr.y - (b.type === 'dragon' ? 92 : 34);
+    const o = this.getObj(kind, b.spr.x, top);
+    if (kind === 'gift') { o.play('giftP'); o.bossGift = true; }
+    o.flying = true;
+    this.tweens.add({ targets: o, x: LANES[lane], y: H - 96, duration: 400, ease: 'Quad.easeOut', onComplete: () => { o.flying = false; } });
+    return o;
   },
 
   bossUpdate(dt) {
     const b = this.boss;
     if (!b || b.leaving) return;
     b.t -= dt;
-    b.label.setPosition(b.spr.x, b.spr.y - 60).setText(b.got + '/' + b.need);
-    b.spr.angle = Math.sin(this.time.now / 260) * 3;
-    b.moveT -= dt;
-    if (b.moveT <= 0) {
-      b.moveT = rnd(0.9, 1.5);
-      b.lane = pick([0, 1, 2].filter(l => l !== b.lane));
-      this.tweens.add({ targets: b.spr, x: LANES[b.lane], duration: 380, ease: 'Sine.easeInOut' });
+    const dragon = b.type === 'dragon';
+    if (dragon) b.label.setPosition(clamp(b.spr.x + (b.spr.x > W / 2 ? -36 : 36), 24, W - 24), b.spr.y - 86);
+    else b.label.setPosition(b.spr.x, b.spr.y - 60);
+    b.label.setText(b.got + '/' + b.need);
+    if (!dragon) b.spr.angle = Math.sin(this.time.now / 260) * 3;
+    else b.spr.setScale(1 + 0.02 * Math.sin(this.time.now / 300), 1);            // wings breathe
+    // enraged once half the gifts are back: faster, reddish
+    if (!b.rage && b.got >= b.need / 2) { b.rage = true; b.spr.setTint(0xffc0d0); this.notice(dragon ? 'Rồng nổi giận!' : 'Kẻ trộm nổi điên!', FONT_COLORS.red); }
+    const pace = (b.rage ? 0.8 : 1) * Phaser.Math.Linear(1, 0.75, Math.min(1, b.level / 3));
+    // stunned: no attacks
+    if (b.stunT > 0) {
+      b.stunT -= dt;
+      if (b.stunT <= 0 && dragon) b.spr.setTexture('bs_dragon_idle');
+      this.bossEnd(b);
+      return;
     }
-    b.actT -= dt;
-    if (b.actT <= 0) {
-      b.actT = Phaser.Math.Linear(0.8, 0.55, this.diff);
-      const now = this.time.now;
-      b.bombs = b.bombs.filter(x => now - x.t < 900);
-      const bombLanes = b.bombs.map(x => x.lane);
-      const giftLanes = [0, 1, 2].filter(l => bombLanes.indexOf(l) < 0);
-      const doGift = giftLanes.length && (Math.random() < 0.55 || b.lastAct === 'bomb' && Math.random() < 0.5);
-      b.spr.setTexture('ev_thief1');
-      this.time.delayedCall(260, () => { if (b.spr.active) b.spr.setTexture('ev_thief0'); });
-      let o, l;
-      if (doGift) {
-        l = pick(giftLanes);
-        o = this.getObj('gift', b.spr.x, b.spr.y - 34); o.play('giftP'); o.bossGift = true;
-        b.lastAct = 'gift';
-      } else {
-        l = Math.random() < 0.6 ? this.lane : (Math.random() * 3) | 0;
-        o = this.getObj('bomb', b.spr.x, b.spr.y - 34);
-        b.bombs.push({ lane: l, t: now });
-        b.lastAct = 'bomb'; Snd.sfx('tick');
-      }
-      o.flying = true;
-      this.tweens.add({ targets: o, x: LANES[l], y: H - 86, duration: 400, ease: 'Quad.easeOut', onComplete: () => { o.flying = false; } });
+    // golden snowball now and then, into a lane that isn't under attack
+    b.ballT -= dt;
+    if (b.ballT <= 0) {
+      b.ballT = rnd(5, 7);
+      const safe = [0, 1, 2].filter(l => !(b.skill && b.skill.lanes && b.skill.lanes.indexOf(l) >= 0));
+      this.bossToss('goldball', pick(safe));
     }
+    if (dragon) this.dragonUpdate(b, dt, pace); else this.thiefUpdate(b, dt, pace);
+    this.bossEnd(b);
+  },
+
+  bossEnd(b) {
     if (b.got >= b.need) this.endBoss(true);
     else if (b.t <= 0) this.endBoss(false);
+  },
+
+  bossMove(b, lane) {
+    b.lane = lane;
+    this.tweens.add({ targets: b.spr, x: LANES[lane], duration: 380, ease: 'Sine.easeInOut' });
+  },
+
+  // Kẻ Trộm Quà: one action per beat — a bomb (often at you) or a purple gift into a bomb-free lane
+  thiefUpdate(b, dt, pace) {
+    b.moveT -= dt;
+    if (b.moveT <= 0) { b.moveT = rnd(0.9, 1.5); this.bossMove(b, pick([0, 1, 2].filter(l => l !== b.lane))); }
+    b.actT -= dt;
+    if (b.actT > 0) return;
+    b.actT = Phaser.Math.Linear(0.8, 0.55, this.diff) * pace;
+    const now = this.time.now;
+    b.bombs = b.bombs.filter(x => now - x.t < 900);
+    const giftLanes = [0, 1, 2].filter(l => b.bombs.every(x => x.lane !== l));
+    const doGift = giftLanes.length && (Math.random() < 0.55 - 0.05 * b.level || b.lastAct === 'bomb' && Math.random() < 0.5);
+    b.spr.setTexture('ev_thief1');
+    this.time.delayedCall(260, () => { if (b.spr.active) b.spr.setTexture('ev_thief0'); });
+    if (doGift) { this.bossToss('gift', pick(giftLanes)); b.lastAct = 'gift'; }
+    else {
+      const l = Math.random() < 0.6 ? this.lane : (Math.random() * 3) | 0;
+      this.bossToss('bomb', l); b.bombs.push({ lane: l, t: now }); b.lastAct = 'bomb'; Snd.sfx('tick');
+    }
+  },
+
+  // Rồng Băng: spits purple gifts between two skills —
+  //  ICE BREATH: moves under a lane, charges 1 s (red dashed line warns), then a beam runs up the
+  //              whole lane for 0.5 s (from level 1 it can breathe over two lanes, leaving one free)
+  //  ICE SPIKES: a column of blue target rings in a lane; shards drop into them as they come close
+  dragonUpdate(b, dt, pace) {
+    const sk = b.skill;
+    if (sk) {
+      sk.t -= dt;
+      const mouthY = b.spr.y - 94;
+      if (sk.type === 'breath') {
+        this.beamG.clear();
+        if (sk.phase === 'charge') {
+          sk.lanes.forEach(l => {
+            const x = LANES[l];
+            this.beamG.fillStyle(0xff3c50, 0.16).fillRect(x - 12, 26, 24, mouthY - 26);
+            for (let y = 28; y < mouthY - 4; y += 11) this.beamG.fillStyle(0xff3246, 0.9).fillRect(x - 1, y, 3, 6);
+          });
+          if (Math.random() < dt * 30) this.sparkle.explode(1, b.spr.x + rnd(-10, 10), mouthY + rnd(-6, 6));
+          if (sk.t <= 0) { sk.phase = 'fire'; sk.t = 0.5; sk.hit = false; b.spr.setTexture('bs_dragon_breath'); Snd.sfx('v_roar'); Snd.hiss(0.5, 0.12, 0, 2500); }
+        } else {
+          sk.lanes.forEach(l => {
+            const x = LANES[l];
+            this.beamG.fillStyle(0x9fd8ff, 0.85).fillRect(x - 13, 24, 26, mouthY - 22);
+            this.beamG.fillStyle(0xf0fdff, 1).fillRect(x - 6, 24, 12, mouthY - 22);
+            for (let y = 30; y < mouthY; y += 17) this.beamG.fillStyle(0x9fd8ff, 0.9).fillRect(x + (y % 2 ? -17 : 14), y, 3, 3);
+          });
+          const inBeam = sk.lanes.some(l => Math.abs(this.player.x - LANES[l]) < 15);
+          if (inBeam && !sk.hit && !this.devGod && this.jumpT <= 0 && this.invuln <= 0) {
+            sk.hit = true;
+            this.hit({ kind: 'beam', x: this.player.x, y: PY, hit: false, angle: 0, setVisible() {} });
+          }
+          if (sk.t <= 0) { this.beamG.clear(); b.skill = null; b.spr.setTexture('bs_dragon_idle'); b.actT = 0.6 * pace; }
+        }
+      }
+      return;
+    }
+    b.actT -= dt;
+    if (b.actT > 0) return;
+    b.step = (b.step || 0) + 1;
+    if (b.step % 3 !== 0) {                                   // two gift spits, then a skill
+      const l = pick([0, 1, 2]);
+      this.bossMove(b, l);
+      this.time.delayedCall(200, () => { if (this.boss === b && !b.leaving && b.stunT <= 0) this.bossToss('gift', l); });
+      b.actT = 0.75 * pace;
+      return;
+    }
+    if (b.useSpikes) {                                         // ICE SPIKES
+      b.useSpikes = false;
+      const l = Math.random() < 0.6 ? this.lane : (Math.random() * 3) | 0;
+      this.bossMove(b, l);
+      for (let k = 0; k < 4; k++) {
+        const s = this.getObj('icemark', LANES[l], H + 10 + k * 26).setDepth(39).setAlpha(0.35);
+        s.dropped = false;
+      }
+      Snd.sfx('smash');
+      b.actT = 1.0 * pace;
+    } else {                                                   // ICE BREATH
+      b.useSpikes = true;
+      const l = Math.random() < 0.65 ? this.lane : (Math.random() * 3) | 0;
+      const lanes = b.level >= 1 && Math.random() < 0.6 ? (l === 1 ? [1, pick([0, 2])] : [l, 1]) : [l];
+      this.bossMove(b, lanes.length > 1 ? 1 : l);
+      b.skill = { type: 'breath', phase: 'charge', t: 1.0 * (b.rage ? 0.85 : 1), lanes };
+      b.spr.setTexture('bs_dragon_charge');
+      Snd.sfx('tick');
+    }
+  },
+
+  // golden snowball: thrown back at the boss, it's stunned for 2 s and coughs up 3 gifts
+  stunBoss() {
+    const b = this.boss;
+    if (!b || b.leaving) return;
+    b.stunT = 2; b.skill = null;
+    if (this.beamG) this.beamG.clear();
+    if (b.type === 'dragon') b.spr.setTexture('bs_dragon_stun');
+    this.tweens.add({ targets: b.spr, x: b.spr.x + 4, duration: 60, yoyo: true, repeat: 3 });
+    this.sparkle.explode(12, b.spr.x, b.spr.y - 60);
+    Snd.sfx('shieldbreak');
+    this.notice((b.type === 'dragon' ? 'Rồng' : 'Kẻ trộm') + ' bị choáng!', FONT_COLORS.green, true);
+    [0, 1, 2].forEach((l, i) => this.time.delayedCall(150 + i * 120, () => { if (this.boss === b) this.bossToss('gift', l); }));
   },
 
   bossGiftTaken() {
@@ -344,14 +469,16 @@ Object.assign(Game.prototype, {
 
   endBoss(won) {
     const b = this.boss; b.leaving = true;
+    if (this.beamG) this.beamG.clear();
+    const name = b.type === 'dragon' ? 'RỒNG BĂNG' : 'KẺ TRỘM';
     if (won) {
       Snd.sfx('win');
       for (let i = 0; i < 3; i++) this.time.delayedCall(i * 160, () => this.confetti.explode(26, rnd(40, W - 40), H - 60));
-      this.earn(50, this.player.x, PY - 24);
-      this.notice('BẮT ĐƯỢC KẺ TRỘM! +50 quà', FONT_COLORS.green, true);
-      this.tweens.add({ targets: b.spr, angle: 540, duration: 700 });
-    } else { this.notice('Kẻ trộm chạy mất rồi...', FONT_COLORS.white, true); Snd.sfx('v_giggle'); }
-    this.tweens.add({ targets: [b.spr, b.label], y: '+=90', alpha: 0, duration: 700, ease: 'Quad.easeIn',
+      this.earn(b.reward, this.player.x, PY - 24);
+      this.notice('HẠ GỤC ' + name + '! +' + b.reward + ' quà', FONT_COLORS.green, true);
+      if (b.type === 'dragon') b.spr.setTexture('bs_dragon_stun'); else this.tweens.add({ targets: b.spr, angle: 540, duration: 700 });
+    } else { this.notice(name + ' đã bỏ đi...', FONT_COLORS.white, true); Snd.sfx(b.type === 'dragon' ? 'v_roar' : 'v_giggle'); }
+    this.tweens.add({ targets: [b.spr, b.label], y: '+=140', alpha: 0, duration: 800, ease: 'Quad.easeIn',
       onComplete: () => { b.spr.destroy(); b.label.destroy(); if (this.boss === b) this.boss = null; this.musicMood(); } });
     this.nextRow = this.dist + 60;
   },
@@ -443,7 +570,8 @@ Object.assign(Game.prototype, {
       ['ĐƯỜNG HẦM', room(y => this.spawnTunnel(y))],
       ['MƯA BĂNG', room(y => this.spawnIcicles(y))],
       ['TUẦN LỘC', room(y => this.spawnHerd(y))],
-      ['TRÙM', room(() => { if (!this.boss) { this.bossPending = false; this.startBoss(); } })],
+      ['TRỘM', room(() => { if (!this.boss) { this.bossPending = false; this.startBoss('thief'); } })],
+      ['RỒNG', room(() => { if (!this.boss) { this.bossPending = false; this.startBoss('dragon'); } })],
       ['+500 M', () => { this.dist += 5000; }],
       ['BẤT TỬ', null],
       ['+1000 QUÀ', () => { Prog.addWallet(1000); this.notice('+1000 quà vào ví', FONT_COLORS.green); }]

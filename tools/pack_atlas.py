@@ -11,7 +11,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAD = 2
 ATLASES = [
-    ('atlas', {'env': 'env', 'portraits': 'por'}, False),
+    ('atlas', {'env': 'env', 'portraits': 'por', 'boss': 'bs'}, False),
 ]
 
 

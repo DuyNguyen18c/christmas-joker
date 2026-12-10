@@ -584,6 +584,7 @@ class Game extends Phaser.Scene {
       return;
     }
     if (o.kind === 'candy') { this.takeCandy(o, i); return; }
+    if (o.kind === 'goldball') { this.recycleAt(i); this.stunBoss(); return; }
     if (o.bossGift) this.bossGiftTaken();
     const myst = o.kind === 'mystery';
     this.pickFx.fire(o.x, o.y, myst ? 1.4 : 1);
@@ -900,7 +901,7 @@ class Game extends Phaser.Scene {
         }
       }
       if (o.kind === 'ramp' || o.kind === 'chasm') { if (!this.over) this.evTouch(o, px, pyc); continue; }
-      const isGift = o.kind === 'gift' || o.kind === 'mystery' || o.kind === 'biggift' || o.kind === 'star' || o.kind === 'candy';
+      const isGift = o.kind === 'gift' || o.kind === 'mystery' || o.kind === 'biggift' || o.kind === 'star' || o.kind === 'candy' || o.kind === 'goldball';
       // smooth magnet: gifts stay in their lane, then whoosh in one arc when close
       if (attract && isGift && o.y - PY < 78 && o.y > PY - 6 && Math.abs(o.x - px) < 96) {
         o.flying = true;
