@@ -53,6 +53,7 @@ class Game extends Phaser.Scene {
     this.baseY = this.hero ? PY + 14 : PY;
     this.player = (this.hero ? heroSprite(this, LANES[1], this.baseY, this.ch) : this.add.sprite(LANES[1], PY, 'joker0' + this.suf).play('ride' + this.suf)).setDepth(50);
     this.fxTextures();
+    this.evTextures();
     this.ring = this.add.image(LANES[1], this.hero ? PY - 12 : PY + 1, 'bubble').setDepth(53).setVisible(false).setScale(this.hero ? 1.8 : 1);
     this.ring2 = this.add.image(LANES[1], this.hero ? PY - 12 : PY + 1, 'bubble').setDepth(53).setScale(this.hero ? 2.2 : 1.3).setAlpha(0.8).setVisible(false);
     this.tweens.add({ targets: [this.ring, this.ring2], alpha: { from: 1, to: 0.7 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -83,6 +84,8 @@ class Game extends Phaser.Scene {
     for (let y = 40; y < H; y += 95) this.spawnProp(y);
 
     this.fxInit();
+    this.evInit();
+    this.devPanel();
     this.buildHud();
     this.setupInput();
     this.updateShields();
@@ -216,7 +219,7 @@ class Game extends Phaser.Scene {
     const it = this.noticeQ.shift();
     if (!it) { this.noticeOn = null; return; }
     const t = vtxt(this, 0, 0, it[0], { size: 10, stroke: null, color: it[1] });
-    const w = Math.min(150, Math.ceil(t.width) + 14);
+    const w = Math.min(W - 12, Math.ceil(t.width) + 14);
     const g = this.add.graphics();
     g.fillStyle(0x05030a, 0.72).fillRect(-w / 2, -8, w, 16);
     g.fillStyle(hex(PAL.y), 0.5).fillRect(-w / 2, -8, w, 1).fillRect(-w / 2, 7, w, 1);
@@ -325,7 +328,7 @@ class Game extends Phaser.Scene {
     o.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0).setScale(o.base).setFlipX(false)
       .setDepth(kind === 'mark' ? 1.5 : kind === 'deco' || kind === 'edge' ? 3 : kind === 'prop' ? 4 : 40);
     if (this.curTint && this.curTint !== 0xffffff && (kind === 'edge' || kind === 'prop' || kind === 'deco')) o.setTint(this.curTint); else o.clearTint();
-    o.hit = false; o.passed = false; o.moved = false; o.flying = false; o.perfect = false;
+    o.hit = false; o.passed = false; o.moved = false; o.flying = false; o.perfect = false; o.pat = null; o.chasm = null; o.bossGift = false; o.setOrigin(0.5);
     if (KINDS[kind].anim) o.play(KINDS[kind].anim);
     this.active.push(o);
     return o;
@@ -375,6 +378,7 @@ class Game extends Phaser.Scene {
   spawnRow() {
     const d = this.diff;
     const y = H + 20 - (this.dist - this.nextRow);
+    if (this.spawnSegment(y)) return;                  // patterns, gift tunnel, chasm, star rows (GameEvents.js)
     const gap = this.endless ? Phaser.Math.Linear(158, 104, d) + rnd(0, 24) : Phaser.Math.Linear(160, 112, d) + rnd(0, 26);
     let n;
     const roll = Math.random();
@@ -423,7 +427,13 @@ class Game extends Phaser.Scene {
         if (other !== undefined) ball.target = other;
         else rowGift = free.find(l => l !== rowGift && l !== ball.target);
       }
-      this.spawnGift(rowGift, y);
+      if (this.endless && n === 2 && this.elapsed > 10 && Math.random() < 0.08) {        // giant gift between two obstacles
+        const b = this.getObj('biggift', LANES[rowGift], y); b.play('gift');
+        this.tweens.add({ targets: b, scale: b.base * 1.12, duration: 300, yoyo: true, repeat: -1 });
+      } else if (this.endless && this.elapsed > 20 && this.starCd <= 0 && this.starT <= 0 && Math.random() < 0.03) {
+        const s = this.getObj('star', LANES[rowGift], y); this.starCd = 400;
+        this.tweens.add({ targets: s, angle: 360, duration: 1400, repeat: -1 });
+      } else this.spawnGift(rowGift, y);
       this.lastGiftLane = rowGift;
     }
     if (rowGift < 0 && Math.random() < (this.fever ? 0.4 : 0.25)) {
@@ -498,6 +508,7 @@ class Game extends Phaser.Scene {
       this.feverTrail.startFollow(this.player, 0, this.hero ? -3 : 11);
     }
     if (this.glow) { this.glow.setVisible(on); if (on) this.feverTrail.start(); else this.feverTrail.stop(); }
+    if (this.endless && this.onFire !== on) { this.onFire = on; this.musicMood(); }   // music goes fast while on fire
   }
 
   startFever() {
@@ -541,6 +552,16 @@ class Game extends Phaser.Scene {
   }
 
   collectEndless(o, i) {
+    if (o.kind === 'star') { this.pickFx.fire(o.x, o.y, 2); this.recycleAt(i); this.startStar(); return; }
+    if (o.kind === 'biggift') {
+      this.pickFx.fire(o.x, o.y, 2.5); this.confetti.explode(24, o.x, o.y);
+      this.flyGift('gift0', o.x, o.y); this.recycleAt(i);
+      Snd.sfx('win');
+      this.earn(Math.min(50, 25 * this.giftMul()), this.player.x, PY - 18);
+      return;
+    }
+    const pat = o.pat;
+    if (o.bossGift) this.bossGiftTaken();
     const myst = o.kind === 'mystery';
     this.pickFx.fire(o.x, o.y, myst ? 1.8 : 1);
     if (!myst) this.flyGift(o.texture.key, o.x, o.y);
@@ -567,6 +588,14 @@ class Game extends Phaser.Scene {
     }
     n = Math.min(GIFT_CAP, n);                     // one gift never pays more than this
     this.earn(n, this.player.x, PY - 18);
+    if (pat) {                                       // took every gift of a pattern: small bonus
+      pat.got++;
+      if (pat.got === pat.n) {
+        this.earn(5, this.player.x, PY - 40);
+        popText(this, clamp(this.player.x, 34, W - 34), PY - 50, 'HOÀN HẢO!', { size: 10, color: FONT_COLORS.gold, sw: 3, hold: 400, depth: 121 });
+        Snd.sfx('near');
+      }
+    }
     if (this.every && !this.ab) {                  // the skill meter doesn't charge while a skill is running
       this.abCount++;
       if (this.abCount >= this.every) { this.abCount = 0; this.useSkill(); }
@@ -638,6 +667,7 @@ class Game extends Phaser.Scene {
 
   setStage(st) {
     this.newStage(st % STAGES.length);              // gate + new scenery (GameWorld.js)
+    this.tunnelPending = true;                      // a heart of gifts right after the gate
     Snd.sfx('fever');
     const extra = st === 1 ? 'Bom Joker xuất hiện!' : st === 2 ? 'Cẩn thận tuyết lăn đổi làn!' : 'Tốc độ tăng!';
     this.time.delayedCall(350, () => this.notice(extra));
@@ -692,7 +722,9 @@ class Game extends Phaser.Scene {
 
   // ---------------------------------------------------- collisions
   hit(o) {
-    if (this.jumpT > 0 || (this.ab && this.ab.type === 'ghost')) return;          // in the air / ghost: pass through
+    if (this.devGod) return;
+    if (this.jumpT > 0 || (this.ab && this.ab.type === 'ghost')) return;
+    if (this.starT > 0 && o.kind !== 'chasm') { this.smash(o); return; }          // in the air / ghost: pass through
     if (this.ab && this.ab.type === 'snowball') { this.smash(o); return; }
     if (this.endless && this.shields > 0) {
       o.hit = true; o.setVisible(false);
@@ -849,10 +881,10 @@ class Game extends Phaser.Scene {
       if (o.flying) continue;
       o.y -= mv;
       if (o.y < -60) { this.recycleAt(i); continue; }
-      if (o.kind === 'deco' || o.kind === 'edge' || o.kind === 'prop' || o.kind === 'mark') continue;
+      if (o.kind === 'deco' || o.kind === 'edge' || o.kind === 'prop' || o.kind === 'mark' || o.kind === 'icemark') continue;
       o.setDepth(o.y > PY + 2 ? 52 : 40);
-      if (o.kind === 'ball') {
-        o.rotation += dt * 5;
+      if (o.kind === 'ball' || o.kind === 'deer') {
+        if (o.kind === 'ball') o.rotation += dt * 5;
         // roll sideways as soon as it is on screen and finish well before the rider (≥140 px away)
         if (!o.moved && o.y < H - 6) {
           o.moved = true;
@@ -860,7 +892,8 @@ class Game extends Phaser.Scene {
           this.tweens.add({ targets: o, x: LANES[o.target], duration: ms, ease: 'Sine.easeInOut' });
         }
       }
-      const isGift = o.kind === 'gift' || o.kind === 'mystery';
+      if (o.kind === 'ramp' || o.kind === 'chasm') { if (!this.over) this.evTouch(o, px, pyc); continue; }
+      const isGift = o.kind === 'gift' || o.kind === 'mystery' || o.kind === 'biggift' || o.kind === 'star';
       // smooth magnet: gifts stay in their lane, then whoosh in one arc when close
       if (attract && isGift && o.y - PY < 78 && o.y > PY - 6 && Math.abs(o.x - px) < 96) {
         o.flying = true;
@@ -933,6 +966,7 @@ class Game extends Phaser.Scene {
         }
         if (this.ab) { this.ab.t -= dt; if (this.ab.t <= 0) this.endSkill(); }
         if (this.jumpT > 0) this.jumpT -= dt;
+        this.evUpdate(dt);
         if (this.jumpCd > 0) {
           this.jumpCd -= dt;
           if (this.jumpCd <= 0) {                // ready again: the antlers light up with a little sparkle

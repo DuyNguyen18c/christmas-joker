@@ -90,6 +90,7 @@ const Snd = {
       case 'mission': [1046, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.16, 'square', 0.08, i * 0.09)); break;
       case 'shieldbreak': this.hiss(0.3, 0.2, 0, 3000, 'bandpass'); this.tone(1200, 0.2, 'triangle', 0.1, 0, 300); break;
       case 'jump': this.tone(300, 0.25, 'square', 0.08, 0, 900); break;
+      case 'fall': this.tone(700, 0.5, 'square', 0.07, 0, 90); this.hiss(0.3, 0.05, 0.25, 600); break;
       case 'smash': this.hiss(0.18, 0.2, 0, 900); this.tone(180, 0.15, 'square', 0.08, 0, 60); break;
       case 'skill': [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.12, 'square', 0.09, i * 0.05)); break;
       case 'buy': [523, 784, 1046, 1568, 2093].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.12, i * 0.08)); break;
