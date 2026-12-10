@@ -233,6 +233,7 @@ const KINDS = {
   candy:   { tex: 'ev_candy', w: 7, hh: 8, oy: 0 },
   goldball: { tex: 'ev_goldball', w: 7, hh: 7, oy: 0 },
   pearl:   { tex: 'ev_pearl', w: 6, hh: 6, oy: 0 },
+  icewall: { tex: 'ev_icewall', w: 13, hh: 6, oy: 3 },
   deer:    { tex: 'ev_deer0', w: 9, hh: 7, oy: 0, scale: 1.5 },
   chasm:   { tex: 'ev_chasm', w: 999, hh: 11, oy: 0 },
   edge:    { tex: 'env_edge0' },

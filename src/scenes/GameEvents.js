@@ -120,9 +120,34 @@ Object.assign(Game.prototype, {
     };
     this.evPaint('ev_thief0', 34, 31, P => thief(P, false));
     this.evPaint('ev_thief1', 34, 31, P => thief(P, true));
-    // the dragon's pearl: a small glowing ice orb
+    // the dragon's pearl: a small sparkling golden orb
     this.evPaint('ev_pearl', 9, 9, P => {
-      P('#62b6e0', 2, 1, 5, 7); P('#62b6e0', 1, 2, 7, 5); P('#9fd8ff', 2, 2, 5, 5); P('#e6fbff', 3, 2, 2, 2); P('#ffffff', 3, 3, 1, 1);
+      P('#e0a020', 2, 1, 5, 7); P('#e0a020', 1, 2, 7, 5); P('#f6c945', 2, 2, 5, 5); P('#fff3c4', 3, 2, 2, 2); P('#ffffff', 3, 3, 1, 1);
+    });
+    // ice breath beam: a vertical tile (scrolled while firing) — icy rim, glowing body, white core
+    this.evPaint('ev_beam', 30, 24, P => {
+      for (let y = 0; y < 24; y++) {
+        const j = [0, 1, 1, 2, 1, 0, 1, 2][y % 8], c = (y * 5) % 3;
+        P('#3aa8e0', 2 + j, y, 26 - 2 * j, 1);
+        P('#9fd8ff', 5 + j, y, 20 - 2 * j, 1);
+        P('#e6fbff', 9 + c % 2, y, 12 - (c % 2) * 2, 1);
+        P('#ffffff', 12, y, 6, 1);
+      }
+      [[4, 3], [24, 11], [6, 17], [23, 21]].forEach(([x, y]) => { P('#ffffff', x, y, 2, 2); P('#9fd8ff', x - 1, y + 1, 1, 1); });
+    }, false);
+    this.evPaint('ev_flare', 24, 24, P => {
+      P('#9fd8ff', 11, 0, 2, 24); P('#9fd8ff', 0, 11, 24, 2);
+      P('#9fd8ff', 7, 7, 10, 10); P('#e6fbff', 8, 8, 8, 8); P('#ffffff', 10, 10, 4, 4);
+      [[4, 4], [19, 4], [4, 19], [19, 19]].forEach(([x, y]) => P('#e6fbff', x, y, 1, 1));
+    }, false);
+    // the ice fence the dragon breathes across a lane
+    this.evPaint('ev_icewall', 30, 18, P => {
+      P('#9fd8ff', 1, 9, 28, 7); P('#62b6e0', 1, 14, 28, 2);
+      [[2, 4], [7, 1], [12, 5], [17, 0], [22, 3], [26, 6]].forEach(([x, top]) => {
+        for (let y = top; y < 14; y++) { const w = Math.min(3, 1 + Math.floor((y - top) / 2)); P('#e6fbff', x, y, w, 1); P('#62b6e0', x + w, y, 1, 1); }
+        P('#ffffff', x, top + 1, 1, 3);
+      });
+      P('#ffffff', 1, 9, 28, 1);
     });
     this.evPaint('ev_goldball', 12, 12, P => {
       P('#f6c945', 2, 1, 8, 10); P('#f6c945', 1, 2, 10, 8); P('#e0a020', 6, 6, 4, 4); P('#e0a020', 3, 8, 5, 2);
@@ -147,7 +172,7 @@ Object.assign(Game.prototype, {
     this.tunnelPending = false;
     this.nextChasmM = 550 + rnd(0, 150);
     this.nextBossM = 1500;
-    this.boss = null; this.bossPending = false; this.bossN = 0; this.beamG = null; this.mists = [];
+    this.boss = null; this.bossPending = false; this.bossN = 0; this.beamG = null; this.beams = null;
     this.drops = [];
     this.rainbow = 0;
     this.starTrail = this.add.particles(0, 0, 'px_star', { speedY: { min: -70, max: -30 }, speedX: { min: -20, max: 20 }, lifespan: 600,
@@ -308,7 +333,7 @@ Object.assign(Game.prototype, {
       leaving: false, bombs: [], stunT: 0, ballT: 5, rage: false, skill: null };
     this.beamG = this.beamG || this.add.graphics().setDepth(58);
     this.tweens.add({ targets: spr, y: dragon ? H + 28 : H + 2, duration: 800, ease: 'Back.easeOut' });
-    this.notice(dragon ? 'RỒNG BĂNG: Hơi thở băng + Gai băng' : 'KẺ TRỘM QUÀ! Nhặt lại ' + need + ' hộp quà tím', FONT_COLORS.red, true);
+    this.notice(dragon ? 'RỒNG BĂNG: Tia băng · Băng rơi · Rào băng' : 'KẺ TRỘM QUÀ! Nhặt lại ' + need + ' hộp quà tím', FONT_COLORS.red, true);
     Snd.sfx(dragon ? 'v_roar' : 'v_giggle');
     this.musicMood();
   },
@@ -350,7 +375,7 @@ Object.assign(Game.prototype, {
     if (b.stunT > 0) {
       b.stunT -= dt;
       if (b.stunT <= 0 && dragon) b.spr.setTexture('bs_dragon_idle');
-      if (dragon) { this.beamG.clear(); this.drawMist(dt); }
+      if (dragon) this.beamHide();
       this.bossEnd(b);
       return;
     }
@@ -395,156 +420,161 @@ Object.assign(Game.prototype, {
     }
   },
 
-  // Rồng Băng: alternates one gift spit with one skill (enraged: two skills back to back)
-  //  ICE BREATH  round 1: one lane · round 2: two lanes, or two quick shots · round 3+: a beam
-  //              that sweeps from one lane to the next (arrows show the way) — 1 s red warning
-  //  ICE SPIKES  a blue crack runs up a whole lane (0.8 s), then spikes lock that lane for 2 s
+  // Rồng Băng — three skills, always leaving a way through:
+  //  ICE DROP   a target ring + a falling shard in 1 lane (round 1) or 2 lanes (later)
+  //  ICE FENCE  an ice fence grows across 1 lane (round 1) or 2 lanes (later), the rest stays open
+  //  ICE BREATH only on a clear slope (waits until nothing else is coming), never chained:
+  //             1 s warning, then a beam up 1 lane · 2 lanes / two shots (round 2) · a sweep (round 3+)
+  // Rhythm: gift, skill, gift, skill… every third skill is the breath. Enraged: drop + fence chained.
   dragonUpdate(b, dt, pace) {
-    const mouthY = b.spr.y - 94, g = this.beamG;
+    const mouthY = b.spr.y - 94;
     if (!b.skill || b.skill.phase !== 'fire') {          // wings flap while it isn't breathing
       b.flapT = (b.flapT || 0) + dt;
       const k = b.spr.texture.key;
       if (k === 'bs_dragon_idle' || k === 'bs_dragon_flap') b.spr.setTexture(Math.floor(b.flapT * 4) % 2 ? 'bs_dragon_flap' : 'bs_dragon_idle');
     }
-    g.clear();
-    this.drawMist(dt);
-    this.drawWalls(b, dt, mouthY);
     const sk = b.skill;
-    if (sk) { this.dragonSkill(b, sk, dt, mouthY, pace); return; }
+    if (sk) { this.dragonBreath(b, sk, dt, mouthY); return; }
+    this.beamHide();
     b.actT -= dt;
     if (b.actT > 0) return;
     b.step = (b.step || 0) + 1;
-    if (b.step % 2) {                                         // spit a gift
-      const l = pick([0, 1, 2].filter(x => !this.laneBusy(x)).concat([b.lane]));
-      this.bossMove(b, l);
-      this.time.delayedCall(200, () => { if (this.boss === b && !b.leaving && b.stunT <= 0 && !b.skill) this.bossToss('gift', l); });
+    if (b.step % 2) {                                          // spit a gift into a free lane
+      const free = [0, 1, 2].filter(x => !this.laneBusy(x));
+      if (free.length) { const l = pick(free); this.bossMove(b, l); this.time.delayedCall(200, () => { if (this.boss === b && !b.leaving && b.stunT <= 0 && !b.skill) this.bossToss('gift', l); }); }
       b.actT = 0.6 * pace;
       return;
     }
-    this.dragonStartSkill(b, pace);
+    b.skillN = (b.skillN || 0) + 1;
+    if (b.skillN % 3 === 0) {                                  // the breath: wait for a clear slope
+      if (this.slopeClear()) { this.dragonStartBreath(b); return; }
+      b.skillN--; b.step--; b.actT = 0.25; return;
+    }
+    const kind = b.skillN % 3 === 1 ? 'drop' : 'fence';
+    this.dragonHazard(b, kind);
+    if (b.rage) this.time.delayedCall(550 * pace, () => { if (this.boss === b && !b.leaving && b.stunT <= 0 && !b.skill) this.dragonHazard(b, kind === 'drop' ? 'fence' : 'drop'); });
+    b.actT = (b.rage ? 1.1 : 0.7) * pace;
   },
 
-  dragonStartSkill(b, pace) {
-    const aim = () => Math.random() < 0.65 ? this.lane : (Math.random() * 3) | 0;
-    b.useSpikes = !b.useSpikes;
-    if (b.useSpikes) {
-      const l = aim();
-      b.skill = { type: 'spikes', phase: 'warn', t: 0.8, lanes: [l], chain: b.rage };
+  // nothing dangerous between the rider and the dragon (so the breath is the only thing to dodge)
+  slopeClear() {
+    return !this.active.some(o => o && o.y > PY - 16 && o.y < H + 40 &&
+      ['icemark', 'icicle', 'icewall', 'bomb', 'tree', 'rock', 'snowman', 'log', 'ball'].indexOf(o.kind) >= 0);
+  },
+
+  dragonHazard(b, kind) {
+    const two = b.level >= 1 && Math.random() < 0.6;
+    const pickLanes = () => {                                  // 1 or 2 lanes, never all three
+      const l = Math.random() < 0.6 ? this.lane : (Math.random() * 3) | 0;
+      if (!two) return [l];
+      return [l, pick([0, 1, 2].filter(x => x !== l))];
+    };
+    const lanes = pickLanes();
+    this.bossMove(b, lanes[0]);
+    if (kind === 'drop') {
+      lanes.forEach(l => { const s = this.getObj('icemark', LANES[l], H + 10).setDepth(39).setAlpha(0.35); s.dropped = false; });
       Snd.sfx('tick');
-      return;
+    } else {
+      Snd.sfx('v_roar');
+      lanes.forEach(l => {
+        const f = this.getObj('icewall', LANES[l], H - 40);
+        f.setScale(1, 0.1);
+        this.tweens.add({ targets: f, scaleY: 1, duration: 260, ease: 'Back.easeOut' });
+        this.puff.explode(8, LANES[l], H - 40);
+      });
     }
-    const l = aim(), r = b.level;
+  },
+
+  dragonStartBreath(b) {
+    const l = Math.random() < 0.65 ? this.lane : (Math.random() * 3) | 0, r = b.level;
     let sk;
-    if (r >= 2 && Math.random() < 0.6) {                      // sweep toward the neighbouring lane
+    if (r >= 2 && Math.random() < 0.5) {
       const to = l === 0 ? 1 : l === 2 ? 1 : pick([0, 2]);
-      sk = { type: 'sweep', phase: 'charge', t: 1.0, from: l, to, lanes: [l, to] };
+      sk = { type: 'sweep', from: l, to, lanes: [l, to] };
     } else if (r >= 1 && Math.random() < 0.5) {
-      sk = { type: 'breath', phase: 'charge', t: 1.0, lanes: l === 1 ? [1, pick([0, 2])] : [l, 1] };
+      sk = { type: 'breath', lanes: l === 1 ? [1, pick([0, 2])] : [l, 1] };
     } else if (r >= 1) {
-      sk = { type: 'breath', phase: 'charge', t: 1.0, lanes: [l], again: pick([0, 1, 2].filter(x => x !== l)) };
-    } else sk = { type: 'breath', phase: 'charge', t: 1.0, lanes: [l] };
-    if (b.rage) sk.t *= 0.85;
-    sk.chain = b.rage;
+      sk = { type: 'breath', lanes: [l], again: pick([0, 1, 2].filter(x => x !== l)) };
+    } else sk = { type: 'breath', lanes: [l] };
+    sk.phase = 'charge'; sk.t = 1.0;
     b.skill = sk;
-    this.bossMove(b, sk.lanes.length > 1 && sk.type === 'breath' ? 1 : l);
+    this.bossMove(b, sk.type === 'breath' && sk.lanes.length > 1 ? 1 : l);
     b.spr.setTexture('bs_dragon_charge');
     Snd.sfx('tick');
   },
 
-  dragonSkill(b, sk, dt, mouthY, pace) {
-    const g = this.beamG;
-    sk.t -= dt;
-    const hurt = lanesOrX => {                     // a lane-wide attack catches the rider once
-      if (sk.hit || this.devGod || this.jumpT > 0 || this.invuln > 0) return;
-      if (lanesOrX.some(x => Math.abs(this.player.x - x) < 15)) {
-        sk.hit = true;
-        this.hit({ kind: 'beam', x: this.player.x, y: PY, hit: false, angle: 0, setVisible() {} });
-      }
-    };
-    const done = () => {
-      b.skill = null; b.spr.setTexture('bs_dragon_idle');
-      const free = [0, 1, 2].filter(l => !this.laneBusy(l));             // a gift after every attack
-      if (free.length) this.time.delayedCall(150, () => { if (this.boss === b && !b.leaving) this.bossToss('gift', pick(free)); });
-      if (sk.again !== undefined) {                 // second quick shot
-        b.skill = { type: 'breath', phase: 'charge', t: 0.6, lanes: [sk.again], chain: sk.chain };
-        this.bossMove(b, sk.again); b.spr.setTexture('bs_dragon_charge'); return;
-      }
-      if (sk.chain) { b.rageChain = !b.rageChain; if (b.rageChain) { this.dragonStartSkill(b, pace); return; } }
-      b.actT = 0.5 * pace;
-    };
-    if (sk.type === 'spikes') {
-      const x = LANES[sk.lanes[0]];
-      if (sk.phase === 'warn') {                    // a jagged blue crack runs up the lane
-        const reach = 26 + (mouthY - 26) * (1 - Math.max(0, sk.t) / 0.8);
-        for (let y = mouthY; y > mouthY - reach && y > 26; y -= 3) g.fillStyle(0x3aa8e0, 0.95).fillRect(x - 1 + (Math.floor(y / 6) % 2 ? 2 : -2), y, 3, 4);
-        if (sk.t <= 0) {                           // the spike wall stands on its own for 1.6 s; the dragon carries on
-          (b.walls = b.walls || []).push({ x, t: 1.6, hit: false });
-          Snd.sfx('smash'); this.puff.explode(14, x, mouthY - 20);
-          done();
-        }
-      }
-      return;
+  // the beam pieces: a scrolling pixel tile per lane, a flare at the mouth; the warning is a thin
+  // blinking line with ▼ marks under the HUD
+  beamParts(i) {
+    this.beams = this.beams || [];
+    if (!this.beams[i]) {
+      this.beams[i] = {
+        tile: this.add.tileSprite(0, 24, 30, 100, 'ev_beam').setOrigin(0.5, 0).setDepth(58).setVisible(false),
+        flare: this.add.image(0, 0, 'ev_flare').setDepth(59).setVisible(false)
+      };
     }
+    return this.beams[i];
+  },
+  beamHide() {
+    (this.beams || []).forEach(p => { p.tile.setVisible(false); p.flare.setVisible(false); });
+    if (this.beamG) this.beamG.clear();
+  },
+
+  dragonBreath(b, sk, dt, mouthY) {
+    sk.t -= dt;
+    const g = this.beamG; g.clear();
     if (sk.phase === 'charge') {
+      this.beamHide();
+      const on = Math.floor(this.time.now / 110) % 2 === 0;
       const xs = sk.type === 'sweep' ? [LANES[sk.from]] : sk.lanes.map(l => LANES[l]);
-      xs.forEach(x => {
-        g.fillStyle(0xff3c50, 0.16).fillRect(x - 12, 26, 24, mouthY - 26);
-        for (let y = 28; y < mouthY - 4; y += 11) g.fillStyle(0xff3246, 0.9).fillRect(x - 1, y, 3, 6);
+      xs.forEach(x => {                              // a blinking dotted line + ▼ marks down the lane
+        for (let y = 30; y < mouthY - 6; y += 6) g.fillStyle(0xff4a5e, on ? 1 : 0.5).fillRect(x, y, 2, 3);
+        for (let y = 34; y < mouthY - 20; y += 70) g.fillStyle(0xff4a5e, on ? 1 : 0.6).fillTriangle(x - 6, y, x + 7, y, x + 0.5, y + 7);
       });
-      if (sk.type === 'sweep') {                    // arrows show which way the beam will sweep
+      if (sk.type === 'sweep') {
         const dir = Math.sign(LANES[sk.to] - LANES[sk.from]), x0 = LANES[sk.from];
-        for (let y = 60; y < mouthY - 20; y += 60) for (let k = 0; k < 3; k++) {
-          const ax = x0 + dir * (16 + k * 9);
-          g.fillStyle(0xff3246, 0.9).fillTriangle(ax, y - 5, ax, y + 5, ax + dir * 6, y);
-        }
+        for (let k = 0; k < 3; k++) { const ax = x0 + dir * (10 + k * 7); g.fillStyle(0xff4a5e, on ? 1 : 0.5).fillTriangle(ax, 40, ax, 48, ax + dir * 5, 44); }
       }
-      if (Math.random() < dt * 30) this.sparkle.explode(1, b.spr.x + rnd(-10, 10), mouthY + rnd(-6, 6));
+      const flare = this.beamParts(0).flare;                    // the mouth glows brighter as it charges
+      flare.setVisible(true).setPosition(b.spr.x, mouthY + 2).setScale(0.4 + 0.8 * (1 - Math.max(0, sk.t))).setAlpha(0.9);
+      if (Math.random() < dt * 25) this.sparkle.explode(1, b.spr.x + rnd(-12, 12), mouthY + rnd(-8, 8));
       if (sk.t <= 0) {
         sk.phase = 'fire'; sk.t = sk.type === 'sweep' ? 0.9 : 0.5; sk.dur = sk.t; sk.hit = false;
-        b.spr.setTexture('bs_dragon_breath'); Snd.sfx('v_roar'); Snd.hiss(sk.t, 0.12, 0, 2500);
+        b.spr.setTexture('bs_dragon_breath'); Snd.sfx('v_roar'); Snd.hiss(sk.t, 0.1, 0, 2500);
       }
       return;
     }
-    // firing
     let xs = sk.lanes.map(l => LANES[l]);
     if (sk.type === 'sweep') {
       const f = 1 - Math.max(0, sk.t) / sk.dur;
       xs = [Phaser.Math.Linear(LANES[sk.from], LANES[sk.to], Phaser.Math.Easing.Sine.InOut(f))];
       b.spr.x = xs[0];
     }
-    xs.forEach(x => {
-      g.fillStyle(0x9fd8ff, 0.85).fillRect(x - 13, 24, 26, mouthY - 22);
-      g.fillStyle(0xf0fdff, 1).fillRect(x - 6, 24, 12, mouthY - 22);
-      for (let y = 30; y < mouthY; y += 17) g.fillStyle(0x9fd8ff, 0.9).fillRect(x + (y % 2 ? -17 : 14), y, 3, 3);
+    const grow = Math.min(1, (sk.dur - sk.t) / 0.08);              // shoots up fast, then holds
+    xs.forEach((x, i) => {
+      const p = this.beamParts(i), len = (mouthY - 24) * grow;
+      p.tile.setVisible(true).setPosition(x, mouthY - len).setSize(30, Math.max(1, len));
+      p.tile.tilePositionY += dt * 500;
+      p.tile.setAlpha(0.88 + 0.12 * Math.sin(this.time.now / 30));
+      p.flare.setVisible(true).setPosition(x, mouthY + 2).setScale(1.1 + 0.15 * Math.sin(this.time.now / 40)).setAlpha(1);
+      if (Math.random() < dt * 40) this.sparkle.explode(1, x + rnd(-14, 14), rnd(30, mouthY));
     });
-    hurt(xs);
-    if (sk.t <= 0) { xs.forEach(x => this.mists.push({ x, a: 0.5 })); done(); }
-  },
-
-  // ice spike walls locking a lane (they hurt once if you're in that lane)
-  drawWalls(b, dt, mouthY) {
-    const g = this.beamG;
-    b.walls = (b.walls || []).filter(w => {
-      w.t -= dt;
-      if (w.t <= 0) { this.puff.explode(16, w.x, PY + 60); return false; }
-      for (let y = 34; y < mouthY; y += 13) {
-        const x = w.x;
-        g.fillStyle(0x1a0f2e, 1).fillTriangle(x - 9, y + 9, x - 4, y - 4, x + 1, y + 9).fillTriangle(x - 1, y + 9, x + 4, y - 6, x + 9, y + 9);
-        g.fillStyle(0x9fd8ff, 1).fillTriangle(x - 8, y + 8, x - 4, y - 2, x, y + 8).fillTriangle(x, y + 8, x + 4, y - 4, x + 8, y + 8);
-        g.fillStyle(0xffffff, 1).fillRect(x - 5, y + 1, 1, 5).fillRect(x + 3, y - 1, 1, 6);
+    for (let i = xs.length; i < (this.beams || []).length; i++) { this.beams[i].tile.setVisible(false); this.beams[i].flare.setVisible(false); }
+    if (!sk.hit && !this.devGod && this.jumpT <= 0 && this.invuln <= 0 && xs.some(x => Math.abs(this.player.x - x) < 15)) {
+      sk.hit = true;
+      this.hit({ kind: 'beam', x: this.player.x, y: PY, hit: false, angle: 0, setVisible() {} });
+    }
+    if (sk.t <= 0) {
+      this.beamHide();
+      b.skill = null; b.spr.setTexture('bs_dragon_idle');
+      if (sk.again !== undefined) {                             // round 2: a second quick shot
+        b.skill = { type: 'breath', phase: 'charge', t: 0.7, lanes: [sk.again] };
+        this.bossMove(b, sk.again); b.spr.setTexture('bs_dragon_charge'); return;
       }
-      if (!w.hit && !this.devGod && this.jumpT <= 0 && this.invuln <= 0 && Math.abs(this.player.x - w.x) < 15) {
-        w.hit = true;
-        this.hit({ kind: 'beam', x: this.player.x, y: PY, hit: false, angle: 0, setVisible() {} });
-      }
-      return true;
-    });
-  },
-
-  // frost mist left on a lane after a breath (looks only)
-  drawMist(dt) {
-    this.mists = (this.mists || []).filter(m => (m.a -= dt * 0.5) > 0);
-    this.mists.forEach(m => this.beamG.fillStyle(0xdff4ff, m.a).fillRect(m.x - 16, 24, 32, H - 24));
+      const free = [0, 1, 2].filter(l => !this.laneBusy(l));
+      if (free.length) this.time.delayedCall(150, () => { if (this.boss === b && !b.leaving) this.bossToss('gift', pick(free)); });
+      b.actT = 0.7;
+    }
   },
 
   // golden snowball: thrown back at the boss, it's stunned for 2 s and coughs up 3 gifts
@@ -552,7 +582,7 @@ Object.assign(Game.prototype, {
     const b = this.boss;
     if (!b || b.leaving) return;
     b.stunT = 2; b.skill = null;
-    if (this.beamG) this.beamG.clear();
+    this.beamHide();
     if (b.type === 'dragon') b.spr.setTexture('bs_dragon_stun');
     b.flapT = 0;
     this.tweens.add({ targets: b.spr, x: b.spr.x + 4, duration: 60, yoyo: true, repeat: 3 });
@@ -569,7 +599,7 @@ Object.assign(Game.prototype, {
   },
 
   endBoss(won) {
-    const b = this.boss; b.leaving = true; b.skill = null; b.walls = []; this.mists = [];
+    const b = this.boss; b.leaving = true; b.skill = null; this.beamHide();
     if (this.beamG) this.beamG.clear();
     const name = b.type === 'dragon' ? 'RỒNG BĂNG' : 'KẺ TRỘM';
     if (won) {
@@ -709,6 +739,11 @@ Object.assign(Game.prototype, {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const s = this.active[i];
       if (!s) continue;
+      if (s.kind === 'pearl') {                        // the pearl twinkles gold
+        s.setScale(s.base * (1 + 0.12 * Math.sin(this.time.now / 110)));
+        if (Math.random() < dt * 8) this.sparkle.explode(1, s.x + rnd(-6, 6), s.y + rnd(-6, 6));
+        continue;
+      }
       if (s.kind === 'star') {                         // the star flashes through the rainbow
         const cols = [0xff3b4e, 0xffb13b, 0xf6c945, 0x7be08f, 0x62b6e0, 0xc38bff];
         s.setTint(cols[Math.floor(this.time.now / 90) % cols.length]).setScale(s.base * (1 + 0.08 * Math.sin(this.time.now / 120)));
