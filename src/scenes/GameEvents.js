@@ -135,6 +135,17 @@ Object.assign(Game.prototype, {
       }
       [[4, 3], [24, 11], [6, 17], [23, 21]].forEach(([x, y]) => { P('#ffffff', x, y, 2, 2); P('#9fd8ff', x - 1, y + 1, 1, 1); });
     }, false);
+    // the giant beam covering two neighbouring lanes
+    this.evPaint('ev_beam2', 76, 24, P => {
+      for (let y = 0; y < 24; y++) {
+        const j = [0, 1, 2, 1, 0, 2, 1, 0][y % 8], c = (y * 5) % 3;
+        P('#3aa8e0', 2 + j, y, 72 - 2 * j, 1);
+        P('#9fd8ff', 6 + j, y, 64 - 2 * j, 1);
+        P('#e6fbff', 16 + c % 2 * 2, y, 44 - (c % 2) * 4, 1);
+        P('#ffffff', 28, y, 20, 1);
+      }
+      [[4, 3], [70, 11], [6, 17], [69, 21], [20, 8], [55, 19]].forEach(([x, y]) => { P('#ffffff', x, y, 2, 2); P('#9fd8ff', x - 1, y + 1, 1, 1); });
+    }, false);
     this.evPaint('ev_flare', 24, 24, P => {
       P('#9fd8ff', 11, 0, 2, 24); P('#9fd8ff', 0, 11, 24, 2);
       P('#9fd8ff', 7, 7, 10, 10); P('#e6fbff', 8, 8, 8, 8); P('#ffffff', 10, 10, 4, 4);
@@ -333,7 +344,7 @@ Object.assign(Game.prototype, {
       leaving: false, bombs: [], stunT: 0, ballT: 5, rage: false, skill: null };
     this.beamG = this.beamG || this.add.graphics().setDepth(58);
     this.tweens.add({ targets: spr, y: dragon ? H + 28 : H + 2, duration: 800, ease: 'Back.easeOut' });
-    this.notice(dragon ? 'RỒNG BĂNG: Tia băng · Băng rơi · Rào băng' : 'KẺ TRỘM QUÀ! Nhặt lại ' + need + ' hộp quà tím', FONT_COLORS.red, true);
+    this.notice(dragon ? 'RỒNG BĂNG XUẤT HIỆN!' : 'KẺ TRỘM QUÀ! Nhặt lại ' + need + ' hộp quà tím', FONT_COLORS.red, true);
     Snd.sfx(dragon ? 'v_roar' : 'v_giggle');
     this.musicMood();
   },
@@ -492,24 +503,29 @@ Object.assign(Game.prototype, {
       const to = l === 0 ? 1 : l === 2 ? 1 : pick([0, 2]);
       sk = { type: 'sweep', from: l, to, lanes: [l, to] };
     } else if (r >= 1 && Math.random() < 0.5) {
-      sk = { type: 'breath', lanes: l === 1 ? [1, pick([0, 2])] : [l, 1] };
+      sk = { type: 'breath', lanes: l === 1 ? [1, pick([0, 2])] : [l, 1], giant: true };   // always two neighbouring lanes
     } else if (r >= 1) {
       sk = { type: 'breath', lanes: [l], again: pick([0, 1, 2].filter(x => x !== l)) };
     } else sk = { type: 'breath', lanes: [l] };
     sk.phase = 'charge'; sk.t = 1.0;
     b.skill = sk;
-    this.bossMove(b, sk.type === 'breath' && sk.lanes.length > 1 ? 1 : l);
+    if (sk.giant) {                                 // stand between the two lanes
+      sk.x = (LANES[sk.lanes[0]] + LANES[sk.lanes[1]]) / 2;
+      this.tweens.add({ targets: b.spr, x: sk.x, duration: 380, ease: 'Sine.easeInOut' });
+    } else this.bossMove(b, l);
     b.spr.setTexture('bs_dragon_charge');
     Snd.sfx('tick');
   },
 
   // the beam pieces: a scrolling pixel tile per lane, a flare at the mouth; the warning is a thin
   // blinking line with ▼ marks under the HUD
-  beamParts(i) {
+  beamParts(i, giant) {
     this.beams = this.beams || [];
+    const key = giant ? 'ev_beam2' : 'ev_beam';
+    if (this.beams[i] && this.beams[i].tile.texture.key !== key) { this.beams[i].tile.destroy(); this.beams[i].flare.destroy(); this.beams[i] = null; }
     if (!this.beams[i]) {
       this.beams[i] = {
-        tile: this.add.tileSprite(0, 24, 30, 100, 'ev_beam').setOrigin(0.5, 0).setDepth(58).setVisible(false),
+        tile: this.add.tileSprite(0, 24, giant ? 76 : 30, 100, key).setOrigin(0.5, 0).setDepth(58).setVisible(false),
         flare: this.add.image(0, 0, 'ev_flare').setDepth(59).setVisible(false)
       };
     }
@@ -536,7 +552,7 @@ Object.assign(Game.prototype, {
         for (let k = 0; k < 3; k++) { const ax = x0 + dir * (10 + k * 7); g.fillStyle(0xff4a5e, on ? 1 : 0.5).fillTriangle(ax, 40, ax, 48, ax + dir * 5, 44); }
       }
       const flare = this.beamParts(0).flare;                    // the mouth glows brighter as it charges
-      flare.setVisible(true).setPosition(b.spr.x, mouthY + 2).setScale(0.4 + 0.8 * (1 - Math.max(0, sk.t))).setAlpha(0.9);
+      flare.setVisible(true).setPosition(b.spr.x, mouthY + 2).setScale((sk.giant ? 0.6 : 0.4) + (sk.giant ? 1.2 : 0.8) * (1 - Math.max(0, sk.t))).setAlpha(0.9);
       if (Math.random() < dt * 25) this.sparkle.explode(1, b.spr.x + rnd(-12, 12), mouthY + rnd(-8, 8));
       if (sk.t <= 0) {
         sk.phase = 'fire'; sk.t = sk.type === 'sweep' ? 0.9 : 0.5; sk.dur = sk.t; sk.hit = false;
@@ -544,7 +560,7 @@ Object.assign(Game.prototype, {
       }
       return;
     }
-    let xs = sk.lanes.map(l => LANES[l]);
+    let xs = sk.giant ? [sk.x] : sk.lanes.map(l => LANES[l]);
     if (sk.type === 'sweep') {
       const f = 1 - Math.max(0, sk.t) / sk.dur;
       xs = [Phaser.Math.Linear(LANES[sk.from], LANES[sk.to], Phaser.Math.Easing.Sine.InOut(f))];
@@ -552,15 +568,16 @@ Object.assign(Game.prototype, {
     }
     const grow = Math.min(1, (sk.dur - sk.t) / 0.08);              // shoots up fast, then holds
     xs.forEach((x, i) => {
-      const p = this.beamParts(i), len = (mouthY - 24) * grow;
-      p.tile.setVisible(true).setPosition(x, mouthY - len).setSize(30, Math.max(1, len));
+      const p = this.beamParts(i, sk.giant), len = (mouthY - 24) * grow;
+      p.tile.setVisible(true).setPosition(x, mouthY - len).setSize(sk.giant ? 76 : 30, Math.max(1, len));
       p.tile.tilePositionY += dt * 500;
       p.tile.setAlpha(0.88 + 0.12 * Math.sin(this.time.now / 30));
-      p.flare.setVisible(true).setPosition(x, mouthY + 2).setScale(1.1 + 0.15 * Math.sin(this.time.now / 40)).setAlpha(1);
-      if (Math.random() < dt * 40) this.sparkle.explode(1, x + rnd(-14, 14), rnd(30, mouthY));
+      p.flare.setVisible(true).setPosition(x, mouthY + 2).setScale((sk.giant ? 1.8 : 1.1) + 0.15 * Math.sin(this.time.now / 40)).setAlpha(1);
+      if (Math.random() < dt * 40) this.sparkle.explode(1, x + rnd(sk.giant ? -36 : -14, sk.giant ? 36 : 14), rnd(30, mouthY));
     });
     for (let i = xs.length; i < (this.beams || []).length; i++) { this.beams[i].tile.setVisible(false); this.beams[i].flare.setVisible(false); }
-    if (!sk.hit && !this.devGod && this.jumpT <= 0 && this.invuln <= 0 && xs.some(x => Math.abs(this.player.x - x) < 15)) {
+    const reach = sk.giant ? 37 : 15;
+    if (!sk.hit && !this.devGod && this.jumpT <= 0 && this.invuln <= 0 && xs.some(x => Math.abs(this.player.x - x) < reach)) {
       sk.hit = true;
       this.hit({ kind: 'beam', x: this.player.x, y: PY, hit: false, angle: 0, setVisible() {} });
     }
