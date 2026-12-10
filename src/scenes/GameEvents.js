@@ -139,7 +139,7 @@ Object.assign(Game.prototype, {
     this.tunnelPending = false;
     this.nextChasmM = 550 + rnd(0, 150);
     this.nextBossM = 1500;
-    this.boss = null;
+    this.boss = null; this.bossPending = false;
     this.drops = [];
     this.rainbow = 0;
     this.starTrail = this.add.particles(0, 0, 'px_star', { speedY: { min: -70, max: -30 }, speedX: { min: -20, max: 20 }, lifespan: 600,
@@ -157,14 +157,23 @@ Object.assign(Game.prototype, {
   spawnSegment(y) {
     if (!this.endless || this.goal) return false;
     const m = this.meters(), inStage = m % 500;
+    if (this.boss) { this.nextRow += 60; return true; }                       // the boss fills the slope himself
+    if (this.bossPending) {                                                   // let everything already out there pass first
+      const left = this.active.some(o => o && o.y > PY - 12 && ['deco', 'edge', 'prop', 'mark', 'icemark'].indexOf(o.kind) < 0);
+      if (!left) { this.bossPending = false; this.startBoss(); }
+      this.nextRow += 60; return true;
+    }
     if (this.tunnelPending) { this.tunnelPending = false; this.spawnTunnel(y); return true; }
     if (this.starT > 0) { this.spawnPattern(y, true); return true; }
-    if (this.boss) { this.nextRow += 60; return true; }                       // the boss fills the slope himself
     if (m >= this.nextChasmM && inStage > 60 && inStage < 400) { this.spawnChasm(y); return true; }
-    if (m >= this.nextBossM && inStage > 80 && inStage < 300) { this.startBoss(); this.nextRow += 60; return true; }
+    if (m >= this.nextBossM && inStage > 80 && inStage < 300) {
+      this.bossPending = true; this.nextBossM = m + 1500;
+      this.notice('Có kẻ đang tới gần...', FONT_COLORS.red);
+      this.nextRow += 60; return true;
+    }
     if (m >= 1000 && Math.random() < 0.08) { this.spawnIcicles(y); return true; }
     if (m >= 500 && Math.random() < 0.07) { this.spawnHerd(y); return true; }
-    if (this.elapsed > 8 && Math.random() < 0.12) { this.spawnPattern(y, false); return true; }
+    if (this.elapsed > 8 && Math.random() < 0.08) { this.spawnPattern(y, false); return true; }
     return false;
   },
 
@@ -184,14 +193,14 @@ Object.assign(Game.prototype, {
     let lanes, sp, block = null;
     if (kind === 'line') {
       const L = (Math.random() * 3) | 0;
-      lanes = [L, L, L, L, L]; sp = Math.max(24, v * 0.11);
+      lanes = [L, L, L, L, L]; sp = Math.max(30, v * 0.16);
       if (!giftsOnly) block = { lane: pick([0, 1, 2].filter(l => l !== L)), at: 2 };
     } else if (kind === 'zig') {
       const s0 = Math.random() < 0.5 ? 0 : 2, o = 2 - s0;
-      lanes = [s0, 1, o, 1, s0]; sp = clamp(v * 0.3, 40, 80);
+      lanes = [s0, 1, o, 1, s0]; sp = clamp(v * 0.34, 44, 90);
     } else {
       const L = (Math.random() * 3) | 0, S = L === 1 ? pick([0, 2]) : 1;
-      lanes = [L, S, S, S, L]; sp = clamp(v * 0.24, 32, 64);
+      lanes = [L, S, S, S, L]; sp = clamp(v * 0.3, 38, 76);
       block = { lane: L, at: 2 };
     }
     lanes.forEach((l, i) => {
@@ -277,7 +286,7 @@ Object.assign(Game.prototype, {
   // He sleds ahead at the bottom of the screen; each beat he does ONE thing: throws a bomb into a
   // lane (often yours) or tosses back a stolen purple gift into a lane that has no fresh bomb.
   startBoss() {
-    this.nextBossM = this.meters() + 1500;
+    this.nextBossM = Math.max(this.nextBossM, this.meters() + 1500);
     const spr = this.add.image(W / 2, H + 60, 'ev_thief0').setOrigin(0.5, 1).setScale(1.5).setDepth(60);
     const label = vtxt(this, W / 2, H - 50, '0/10', { size: 10, color: FONT_COLORS.gold, sw: 3 }).setDepth(61);
     this.boss = { spr, label, t: 18, got: 0, need: 10, actT: 1.4, lane: 1, moveT: 0, leaving: false, bombs: [] };
@@ -434,7 +443,7 @@ Object.assign(Game.prototype, {
       ['ĐƯỜNG HẦM', room(y => this.spawnTunnel(y))],
       ['MƯA BĂNG', room(y => this.spawnIcicles(y))],
       ['TUẦN LỘC', room(y => this.spawnHerd(y))],
-      ['TRÙM', room(() => { if (!this.boss) this.startBoss(); })],
+      ['TRÙM', room(() => { if (!this.boss) { this.bossPending = false; this.startBoss(); } })],
       ['+500 M', () => { this.dist += 5000; }],
       ['BẤT TỬ', null],
       ['+1000 QUÀ', () => { Prog.addWallet(1000); this.notice('+1000 quà vào ví', FONT_COLORS.green); }]
@@ -471,8 +480,8 @@ Object.assign(Game.prototype, {
         continue;
       }
       if (s.kind !== 'icemark' || s.dropped) continue;
-      if (s.y < PY + 230) s.setAlpha(0.45 + 0.5 * pulse);
-      if (s.y < PY + 150) {
+      if (s.y < PY + 290) s.setAlpha(0.45 + 0.5 * pulse);
+      if (s.y < PY + 215) {
         s.dropped = true;
         const ic = this.getObj('icicle', s.x, s.y - 6).setVisible(false);
         ic.hit = true; ic.drop = 90; ic.mark = s;          // harmless while falling

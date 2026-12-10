@@ -414,7 +414,7 @@ class Game extends Phaser.Scene {
       if (k === 'ball') { o.target = pick([l - 1, l + 1].filter(x => x >= 0 && x < 3)); ball = o; }
     });
 
-    const giftP = this.endless ? 0.58 : (this.fever ? 0.8 : 0.62);
+    const giftP = this.endless ? Phaser.Math.Linear(0.5, 0.36, d) : (this.fever ? 0.8 : 0.62);   // endless: rows come faster, so fewer gifts per row
     let rowGift = -1;
     if (Math.random() < giftP) {
       const risky = free.filter(l => blocked.some(bb => Math.abs(bb - l) === 1) && l !== this.lastGiftLane);
@@ -435,7 +435,7 @@ class Game extends Phaser.Scene {
       } else this.spawnGift(rowGift, y);
       this.lastGiftLane = rowGift;
     }
-    if (rowGift < 0 && Math.random() < (this.fever ? 0.4 : 0.25)) {
+    if (rowGift < 0 && Math.random() < (this.fever ? 0.4 : this.endless ? 0.14 : 0.25)) {
       const l = pick([0, 1, 2].filter(x => x !== this.lastGiftLane));
       this.spawnGift(l, y + gap / 2);
       this.lastGiftLane = l;
@@ -894,7 +894,8 @@ class Game extends Phaser.Scene {
         // roll sideways as soon as it is on screen and finish well before the rider (≥140 px away)
         if (!o.moved && o.y < H - 6) {
           o.moved = true;
-          const ms = clamp((o.y - (PY + 150)) / Math.max(60, this.speed) * 1000, 250, 650);
+          const settle = o.kind === 'deer' ? PY + 215 : PY + 150;     // the herd settles earlier: more time to pick the free lane
+          const ms = clamp((o.y - settle) / Math.max(60, this.speed) * 1000, 200, 650);
           this.tweens.add({ targets: o, x: LANES[o.target], duration: ms, ease: 'Sine.easeInOut' });
         }
       }
