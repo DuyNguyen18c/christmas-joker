@@ -1,8 +1,8 @@
 // ================================================================ GAME: endless-mode events
 // Mixed into the Game scene. Adds variety to endless runs:
 //  - gift patterns (line / zigzag / dodge) with a small "HOÀN HẢO" bonus for taking every gift
-//  - a gift tunnel (heart of gifts, no obstacles) right after each stage gate
-//  - chasms across the whole slope: hit a ramp to fly over, otherwise fall (lose a life)
+//  - happy hour after beating a boss: 10 s with no obstacles, gift chains in separate waves
+//  - chasms across the whole slope: hit a ramp to fly over, otherwise fall (game over)
 //  - the star: 6 s where every obstacle turns into gifts and only gifts come
 //  - giant gifts (25) tucked between two obstacles
 //  - icicle rain: a shadow grows on a lane, then an icicle drops there (from ~1000 m)
@@ -183,7 +183,7 @@ Object.assign(Game.prototype, {
 
   evInit() {
     this.starT = 0; this.starCd = 0; this.onFire = false;
-    this.tunnelPending = false;
+    this.happyT = 0;
     this.nextChasmM = 550 + rnd(0, 150);
     this.nextBossM = 1500;
     this.boss = null; this.bossPending = false; this.bossN = 0; this.beamG = null; this.beams = null;
@@ -196,7 +196,7 @@ Object.assign(Game.prototype, {
 
   // music goes fast while on fire, in story fever or under the star
   musicMood() {
-    if (this.started && !this.over && !this.paused) Snd.startMusic(!!(this.fever || this.onFire || this.starT > 0));
+    if (this.started && !this.over && !this.paused) Snd.startMusic(!!(this.fever || this.onFire || this.starT > 0 || this.happyT > 0));
   },
 
   // ---------------------------------------------------- spawning (endless only)
@@ -210,7 +210,7 @@ Object.assign(Game.prototype, {
       if (!left) { this.bossPending = false; this.startBoss(); }
       this.nextRow += 60; return true;
     }
-    if (this.tunnelPending) { this.tunnelPending = false; this.spawnTunnel(y); return true; }
+    if (this.happyT > 0) { this.spawnHappy(y); return true; }
     if (this.starT > 0) { this.spawnPattern(y, true); return true; }
     if (m >= this.nextChasmM && inStage > 60 && inStage < 400) { this.spawnChasm(y); return true; }
     if (m >= this.nextBossM && inStage > 80 && inStage < 300) {
@@ -266,7 +266,12 @@ Object.assign(Game.prototype, {
     this.recycleAt(i);
     Snd.sfx('blip');
     this.chargeSkill();
-    if (pat && ++pat.got === pat.n) {                  // whole chain: one combo step up
+    this.chainStep(pat);
+  },
+
+  // one more piece of a chain taken; the whole chain = one combo step up
+  chainStep(pat) {
+    if (pat && ++pat.got === pat.n) {
       popText(this, clamp(this.player.x, 34, W - 34), PY + 24, 'HOÀN HẢO!', { size: 10, color: FONT_COLORS.gold, sw: 3, hold: 400, depth: 121 });
       if (this.mult < this.maxCombo) {
         this.combo = Math.max(this.combo, this.mult * this.comboStep);
@@ -275,12 +280,24 @@ Object.assign(Game.prototype, {
     }
   },
 
-  // right after a stage gate: a heart of gifts, then a short line, no obstacles
-  spawnTunnel(y) {
-    const shape = [[0, 2], [0, 1, 2], [0, 1, 2], [1], [1], [1]];
-    shape.forEach((row, i) => row.forEach(l => this.plainGift(l, y + i * 26)));
+  // happy hour (reward for beating a boss): no obstacles, one 6-gift chain per wave with a clear gap
+  // between waves; taking a whole chain steps the combo up once
+  startHappy() {
+    this.happyT = 10; this.happyN = 0;
+    this.notice('HAPPY HOUR! Không chướng ngại vật', FONT_COLORS.gold, true);
+    Snd.sfx('fever');
+    this.musicMood();
+  },
+
+  spawnHappy(y) {
+    const n = this.happyN = (this.happyN || 0) + 1, sp = 28, pat = { n: 6, got: 0 };
+    const L = (Math.random() * 3) | 0, s0 = Math.random() < 0.5 ? 0 : 2;
+    const lanes = n % 3 === 1 ? [L, L, L, L, L, L]
+      : n % 3 === 2 ? [s0, s0, 1, 1, 2 - s0, 2 - s0]
+      : [1, s0, 1, 2 - s0, 1, s0];
+    lanes.forEach((l, i) => { const g = this.plainGift(l, y + i * sp, pat); g.play('giftG'); });
     this.prevFree = [0, 1, 2];
-    this.nextRow += (shape.length - 1) * 26 + 100;
+    this.nextRow += (lanes.length - 1) * sp + 130;
   },
 
   // ramp(s) in 1-2 lanes, then a chasm across the whole slope, with a gift arc over it
@@ -658,6 +675,7 @@ Object.assign(Game.prototype, {
       if (b.level >= 2) { this.earn(50, this.player.x, PY - 40); extra = ' + RƯƠNG 50 quà' + extra; }
       this.notice('HẠ GỤC ' + name + '! +' + b.reward + ' quà' + extra, FONT_COLORS.green, true);
       if (b.type === 'dragon') b.spr.setTexture('bs_dragon_stun'); else this.tweens.add({ targets: b.spr, angle: 540, duration: 700 });
+      this.time.delayedCall(1600, () => { if (!this.over) this.startHappy(); });
     } else { this.notice(name + ' đã bỏ đi...', FONT_COLORS.white, true); Snd.sfx(b.type === 'dragon' ? 'v_roar' : 'v_giggle'); }
     b.label.clear();
     this.tweens.add({ targets: b.spr, y: '+=140', alpha: 0, duration: 800, ease: 'Quad.easeIn',
@@ -750,7 +768,7 @@ Object.assign(Game.prototype, {
       ['SAO', room(() => this.getObj('star', LANES[this.lane], H - 40))],
       ['QUÀ TO', room(() => { const b = this.getObj('biggift', LANES[this.lane], H - 40); b.play('gift'); })],
       ['XẾP HÌNH', room(y => this.spawnPattern(y, false))],
-      ['ĐƯỜNG HẦM', room(y => this.spawnTunnel(y))],
+      ['HAPPY HOUR', () => this.startHappy()],
       ['MƯA BĂNG', room(y => this.spawnIcicles(y))],
       ['TUẦN LỘC', room(y => this.spawnHerd(y))],
       ['TRỘM', room(() => { if (!this.boss) { this.bossPending = false; this.startBoss('thief'); } })],
@@ -818,6 +836,10 @@ Object.assign(Game.prototype, {
         this.puff.explode(10, ic.x, ic.y + 6); Snd.sfx('smash');
         this.tweens.add({ targets: ic, scaleY: { from: 0.6, to: 1 }, duration: 160, ease: 'Back.easeOut' });
       }
+    }
+    if (this.happyT > 0) {
+      this.happyT -= dt;
+      if (this.happyT <= 0) { this.notice('Hết Happy Hour!', FONT_COLORS.white); this.musicMood(); }
     }
     if (this.starT > 0) {
       this.starT -= dt;

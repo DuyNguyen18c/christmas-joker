@@ -378,7 +378,7 @@ class Game extends Phaser.Scene {
   spawnRow() {
     const d = this.diff;
     const y = H + 20 - (this.dist - this.nextRow);
-    if (this.spawnSegment(y)) return;                  // patterns, gift tunnel, chasm, star rows (GameEvents.js)
+    if (this.spawnSegment(y)) return;                  // patterns, happy hour, chasm, star rows (GameEvents.js)
     const gap = this.endless ? Phaser.Math.Linear(158, 104, d) + rnd(0, 24) : Phaser.Math.Linear(160, 112, d) + rnd(0, 26);
     let n;
     const roll = Math.random();
@@ -585,7 +585,7 @@ class Game extends Phaser.Scene {
     }
     if (o.kind === 'candy') { this.takeCandy(o, i); return; }
     if (o.kind === 'goldball' || o.kind === 'pearl') { this.recycleAt(i); this.bossHit(o.kind); return; }
-    const myst = o.kind === 'mystery';
+    const myst = o.kind === 'mystery', pat = o.pat;
     this.pickFx.fire(o.x, o.y, myst ? 1.4 : 1);
     if (!myst) this.bumpHud();
     this.recycleAt(i);
@@ -606,6 +606,7 @@ class Game extends Phaser.Scene {
     n = Math.min(GIFT_CAP, n);                     // one gift never pays more than this
     this.earn(n, this.player.x, PY - 18);
     this.chargeSkill();
+    if (pat) this.chainStep(pat);
   }
 
   addShield(src) {
@@ -673,7 +674,6 @@ class Game extends Phaser.Scene {
 
   setStage(st) {
     this.newStage(st % STAGES.length);              // gate + new scenery (GameWorld.js)
-    this.tunnelPending = true;                      // a heart of gifts right after the gate
     Snd.sfx('fever');
     const extra = st === 1 ? 'Bom Joker xuất hiện!' : st === 2 ? 'Cẩn thận tuyết lăn đổi làn!' : 'Tốc độ tăng!';
     this.time.delayedCall(350, () => this.notice(extra));
@@ -888,6 +888,7 @@ class Game extends Phaser.Scene {
       o.y -= mv;
       if (o.y < -60) { this.recycleAt(i); continue; }
       if (o.kind === 'deco' || o.kind === 'edge' || o.kind === 'prop' || o.kind === 'mark' || o.kind === 'icemark') continue;
+      if (o.kind === 'ramp' || o.kind === 'chasm') { o.setDepth(39); if (!this.over) this.evTouch(o, px, pyc); continue; }   // ground: always under the rider
       o.setDepth(o.y > PY + 2 ? 52 : 40);
       if (o.kind === 'ball' || o.kind === 'deer') {
         if (o.kind === 'ball') o.rotation += dt * 5;
@@ -899,7 +900,6 @@ class Game extends Phaser.Scene {
           this.tweens.add({ targets: o, x: LANES[o.target], duration: ms, ease: 'Sine.easeInOut' });
         }
       }
-      if (o.kind === 'ramp' || o.kind === 'chasm') { if (!this.over) this.evTouch(o, px, pyc); continue; }
       const isGift = o.kind === 'gift' || o.kind === 'mystery' || o.kind === 'biggift' || o.kind === 'star' || o.kind === 'candy' || o.kind === 'goldball' || o.kind === 'pearl';
       // smooth magnet: gifts stay in their lane, then whoosh in one arc when close
       if (attract && isGift && o.y - PY < 78 && o.y > PY - 6 && Math.abs(o.x - px) < 96) {
