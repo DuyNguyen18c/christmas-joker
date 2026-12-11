@@ -152,13 +152,16 @@ Object.assign(Game.prototype, {
       [[4, 4], [19, 4], [4, 19], [19, 19]].forEach(([x, y]) => P('#e6fbff', x, y, 1, 1));
     }, false);
     // the ice fence the dragon breathes across a lane
-    this.evPaint('ev_icewall', 30, 18, P => {
-      P('#9fd8ff', 1, 9, 28, 7); P('#62b6e0', 1, 14, 28, 2);
-      [[2, 4], [7, 1], [12, 5], [17, 0], [22, 3], [26, 6]].forEach(([x, top]) => {
-        for (let y = top; y < 14; y++) { const w = Math.min(3, 1 + Math.floor((y - top) / 2)); P('#e6fbff', x, y, w, 1); P('#62b6e0', x + w, y, 1, 1); }
-        P('#ffffff', x, top + 1, 1, 3);
+    // ice fence: a cluster of crystals erupting from a snow mound (light left face, dark right face)
+    this.evPaint('ev_icewall', 32, 20, P => {
+      [[5, 7, 3], [12, 2, 4], [20, 0, 4], [27, 6, 3]].forEach(([cx, top, hw]) => {
+        for (let y = top; y < 16; y++) {
+          const half = Math.max(1, Math.round(hw * Math.min(1, (y - top) / (16 - top) * 1.8)));
+          P('#e6fbff', cx - half, y, half, 1); P('#4f9fd0', cx, y, half, 1); P('#9fd8ff', cx, y, 1, 1);
+        }
+        P('#ffffff', cx - 1, top + 1, 1, Math.max(1, (16 - top) >> 1));
       });
-      P('#ffffff', 1, 9, 28, 1);
+      P('#f4f8ff', 1, 15, 30, 4); P('#dbe6f5', 2, 18, 28, 1); P('#ffffff', 3, 15, 26, 1);
     });
     this.evPaint('ev_goldball', 12, 12, P => {
       P('#f6c945', 2, 1, 8, 10); P('#f6c945', 1, 2, 10, 8); P('#e0a020', 6, 6, 4, 4); P('#e0a020', 3, 8, 5, 2);
@@ -329,8 +332,8 @@ Object.assign(Game.prototype, {
   // ---------------------------------------------------- bosses
   // Encounters alternate: Kẻ Trộm Quà (gift thief) then Rồng Băng (ice dragon), each round a level
   // harder. Health bar: 3 hits in fight 1, then 4, 5, 6 (max); each fight attacks a bit faster.
-  // Purple gifts are just points now; the only way to hurt the boss is the weapon it drops
-  // (thief: golden snowball, dragon: golden pearl) — pick it up and it flies into the boss. No timer.
+  // Purple gifts are just points now; the only way to hurt the boss is the golden pearl both bosses
+  // drop — pick it up and it flies into the boss. No timer.
   startBoss(type) {
     this.nextBossM = Math.max(this.nextBossM, this.meters() + 1500);
     const n = this.bossN = (this.bossN || 0) + 1;
@@ -347,7 +350,7 @@ Object.assign(Game.prototype, {
       leaving: false, bombs: [], stunT: 0, ballT: 3.5, rage: false, skill: null };
     this.beamG = this.beamG || this.add.graphics().setDepth(58);
     this.tweens.add({ targets: spr, y: dragon ? H + 28 : H + 2, duration: 800, ease: 'Back.easeOut' });
-    this.notice(dragon ? 'RỒNG BĂNG! Nhặt ngọc vàng để bắn' : 'KẺ TRỘM! Nhặt cầu tuyết vàng để ném', FONT_COLORS.red, true);
+    this.notice(dragon ? 'RỒNG BĂNG! Nhặt ngọc vàng để bắn' : 'KẺ TRỘM! Nhặt ngọc vàng để bắn', FONT_COLORS.red, true);
     Snd.sfx(dragon ? 'v_roar' : 'v_giggle');
     this.musicMood();
   },
@@ -392,9 +395,9 @@ Object.assign(Game.prototype, {
     // a missed one simply comes again on the next cycle
     b.ballT -= dt;
     if (b.ballT <= 0) {
-      b.ballT = rnd(3.8, 5);
+      b.ballT = rnd(3.8, 5) * Phaser.Math.Linear(1, 0.7, (b.maxHp - 3) / 3);
       const safe = [0, 1, 2].filter(l => !(b.skill && b.skill.lanes && b.skill.lanes.indexOf(l) >= 0));
-      this.bossToss(b.type === 'dragon' ? 'pearl' : 'goldball', pick(safe));
+      this.bossToss('pearl', pick(safe));
     }
     if (dragon) this.dragonUpdate(b, dt, pace); else this.thiefUpdate(b, dt, pace);
     this.bossEnd(b);
