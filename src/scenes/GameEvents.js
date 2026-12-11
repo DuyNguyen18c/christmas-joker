@@ -217,7 +217,7 @@ Object.assign(Game.prototype, {
     }
     if (m >= 1000 && Math.random() < 0.08) { this.spawnIcicles(y); return true; }
     if (m >= 500 && Math.random() < 0.07) { this.spawnHerd(y); return true; }
-    if (this.elapsed > 8 && Math.random() < 0.08) { this.spawnPattern(y, false); return true; }
+    if (this.elapsed > 12 && Math.random() < 0.04) { this.spawnPattern(y, false); return true; }
     return false;
   },
 
@@ -659,9 +659,12 @@ Object.assign(Game.prototype, {
       hop(); return;
     }
     // fall: lose a life, drop down the crevasse and pop back up on the far lip
+    // (only the scale is animated: killing the player's other tweens used to freeze a lane change
+    // half way, leaving the rider stuck between two lanes and crashing into everything)
     Snd.sfx('fall');
-    this.tweens.killTweensOf(this.player);
-    this.tweens.add({ targets: this.player, scale: 0.2, duration: 220, ease: 'Quad.easeIn', yoyo: true, hold: 260 });
+    if (this.fallTw) this.fallTw.stop();
+    this.fallTw = this.tweens.add({ targets: this.player, scale: 0.2, duration: 220, ease: 'Quad.easeIn', yoyo: true, hold: 260,
+      onComplete: () => this.player.setScale(1) });
     this.hit({ kind: 'chasm', x: px, y: PY, hit: false, angle: 0, setVisible() {} });
   },
 

@@ -996,6 +996,8 @@ class Game extends Phaser.Scene {
     }
 
     // reindeer: antlers turn grey while the jump recharges, gold when it's ready (layer copies the rider)
+    // safety net: the rider always ends up exactly on its lane once no lane change is running
+    if (!this.over && (!this.laneTween || !this.laneTween.isPlaying()) && Math.abs(this.player.x - LANES[this.lane]) > 0.5) this.player.x = LANES[this.lane];
     if (this.antlers) {
       const p = this.player, f = p.texture.key.indexOf('joker1') === 0 ? '1' : '0';
       this.antlers.setTexture('rd_' + (this.jumpCd > 0 ? 'x' : 'y') + f)
