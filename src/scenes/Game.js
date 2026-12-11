@@ -584,8 +584,7 @@ class Game extends Phaser.Scene {
       return;
     }
     if (o.kind === 'candy') { this.takeCandy(o, i); return; }
-    if (o.kind === 'goldball' || o.kind === 'pearl') { this.recycleAt(i); this.stunBoss(); return; }
-    if (o.bossGift) this.bossGiftTaken();
+    if (o.kind === 'goldball' || o.kind === 'pearl') { this.recycleAt(i); this.bossHit(o.kind); return; }
     const myst = o.kind === 'mystery';
     this.pickFx.fire(o.x, o.y, myst ? 1.4 : 1);
     if (!myst) this.bumpHud();

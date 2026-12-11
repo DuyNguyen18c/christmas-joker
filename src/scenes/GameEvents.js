@@ -328,23 +328,26 @@ Object.assign(Game.prototype, {
 
   // ---------------------------------------------------- bosses
   // Encounters alternate: Kẻ Trộm Quà (gift thief) then Rồng Băng (ice dragon), each round a level
-  // harder (more gifts to win back, faster beats, nastier skills, bigger reward). Both drop purple
-  // gifts to collect and, now and then, a golden snowball: grab it to stun the boss for 2 s.
+  // harder. Health bar: 3 hits in fight 1, then 4, 5, 6 (max); each fight attacks a bit faster.
+  // Purple gifts are just points now; the only way to hurt the boss is the weapon it drops
+  // (thief: golden snowball, dragon: golden pearl) — pick it up and it flies into the boss. No timer.
   startBoss(type) {
     this.nextBossM = Math.max(this.nextBossM, this.meters() + 1500);
     const n = this.bossN = (this.bossN || 0) + 1;
     type = type || (n % 2 ? 'thief' : 'dragon');
     const level = Math.floor((n - 1) / 2);
-    const need = Math.min(16, 10 + 2 * level), reward = Math.min(125, 50 + 25 * level);
+    const hp = Math.min(6, 2 + n), reward = Math.min(125, 50 + 25 * level);
     const dragon = type === 'dragon';
     const spr = this.add.image(W / 2, H + 120, dragon ? 'bs_dragon_idle' : 'ev_thief0').setOrigin(0.5, 1)
       .setScale(dragon ? 1 : 1.5).setDepth(60);
-    const label = vtxt(this, W / 2, H - 50, '0/' + need, { size: 10, color: FONT_COLORS.gold, sw: 3 }).setDepth(61);
-    this.boss = { type, level, spr, label, t: dragon ? 22 : 18, got: 0, need, reward, actT: 1.4, lane: 1, moveT: 0,
-      leaving: false, bombs: [], stunT: 0, ballT: 5, rage: false, skill: null };
+    const label = this.add.graphics().setDepth(61);                 // segmented health bar
+    // pace: each encounter attacks a bit faster (fight 1 → 1.0, fight 5+ → 0.7)
+    const speed = Phaser.Math.Linear(1, 0.7, Math.min(1, (n - 1) / 4));
+    this.boss = { type, level, n, spr, label, hp, maxHp: hp, reward, speed, actT: 1.4, lane: 1, moveT: 0,
+      leaving: false, bombs: [], stunT: 0, ballT: 3.5, rage: false, skill: null };
     this.beamG = this.beamG || this.add.graphics().setDepth(58);
     this.tweens.add({ targets: spr, y: dragon ? H + 28 : H + 2, duration: 800, ease: 'Back.easeOut' });
-    this.notice(dragon ? 'RỒNG BĂNG XUẤT HIỆN!' : 'KẺ TRỘM QUÀ! Nhặt lại ' + need + ' hộp quà tím', FONT_COLORS.red, true);
+    this.notice(dragon ? 'RỒNG BĂNG! Nhặt ngọc vàng để bắn' : 'KẺ TRỘM! Nhặt cầu tuyết vàng để ném', FONT_COLORS.red, true);
     Snd.sfx(dragon ? 'v_roar' : 'v_giggle');
     this.musicMood();
   },
@@ -372,16 +375,11 @@ Object.assign(Game.prototype, {
   bossUpdate(dt) {
     const b = this.boss;
     if (!b || b.leaving) return;
-    b.t -= dt;
     const dragon = b.type === 'dragon';
-    if (dragon) b.label.setPosition(clamp(b.spr.x + (b.spr.x > W / 2 ? -36 : 36), 24, W - 24), b.spr.y - 86);
-    else b.label.setPosition(b.spr.x, b.spr.y - 60);
-    b.label.setText(b.got + '/' + b.need);
+    this.bossBar(b);
     if (!dragon) b.spr.angle = Math.sin(this.time.now / 260) * 3;
     else b.spr.setScale(1 + 0.02 * Math.sin(this.time.now / 300), 1);            // wings breathe
-    // enraged once half the gifts are back: faster, reddish
-    if (!b.rage && b.got >= b.need / 2) { b.rage = true; b.spr.setTint(0xffc0d0); this.notice(dragon ? 'Rồng nổi giận!' : 'Kẻ trộm nổi điên!', FONT_COLORS.red); }
-    const pace = (b.rage ? 0.8 : 1) * Phaser.Math.Linear(1, 0.75, Math.min(1, b.level / 3));
+    const pace = (b.rage ? 0.8 : 1) * b.speed;
     // stunned: no attacks
     if (b.stunT > 0) {
       b.stunT -= dt;
@@ -390,10 +388,11 @@ Object.assign(Game.prototype, {
       this.bossEnd(b);
       return;
     }
-    // golden snowball now and then, into a lane that isn't under attack
+    // the weapon (golden snowball / golden pearl) now and then, into a lane that isn't under attack;
+    // a missed one simply comes again on the next cycle
     b.ballT -= dt;
     if (b.ballT <= 0) {
-      b.ballT = rnd(5, 7);
+      b.ballT = rnd(3.8, 5);
       const safe = [0, 1, 2].filter(l => !(b.skill && b.skill.lanes && b.skill.lanes.indexOf(l) >= 0));
       this.bossToss(b.type === 'dragon' ? 'pearl' : 'goldball', pick(safe));
     }
@@ -402,8 +401,7 @@ Object.assign(Game.prototype, {
   },
 
   bossEnd(b) {
-    if (b.got >= b.need) this.endBoss(true);
-    else if (b.t <= 0) this.endBoss(false);
+    if (b.hp <= 0 && !b.leaving) this.endBoss(true);
   },
 
   bossMove(b, lane) {
@@ -594,25 +592,50 @@ Object.assign(Game.prototype, {
     }
   },
 
-  // golden snowball: thrown back at the boss, it's stunned for 2 s and coughs up 3 gifts
-  stunBoss() {
-    const b = this.boss;
-    if (!b || b.leaving) return;
-    b.stunT = 2; b.skill = null;
-    this.beamHide();
-    if (b.type === 'dragon') b.spr.setTexture('bs_dragon_stun');
-    b.flapT = 0;
-    this.tweens.add({ targets: b.spr, x: b.spr.x + 4, duration: 60, yoyo: true, repeat: 3 });
-    this.sparkle.explode(12, b.spr.x, b.spr.y - 60);
-    Snd.sfx('shieldbreak');
-    this.notice((b.type === 'dragon' ? 'Rồng' : 'Kẻ trộm') + ' bị choáng!', FONT_COLORS.green, true);
-    [0, 1, 2].forEach((l, i) => this.time.delayedCall(150 + i * 120, () => { if (this.boss === b) this.bossToss('gift', l); }));
+  // health bar: one red notch per hit left, drawn above the boss
+  bossBar(b) {
+    const dragon = b.type === 'dragon';
+    const x = dragon ? clamp(b.spr.x + (b.spr.x > W / 2 ? -40 : 40), 30, W - 30) : b.spr.x;
+    const y = dragon ? b.spr.y - 90 : b.spr.y - 58;
+    const sw = 8, gap = 1, wTot = b.maxHp * (sw + gap) - gap, x0 = Math.round(x - wTot / 2), y0 = Math.round(y);
+    const g = b.label; g.clear();
+    g.fillStyle(0x1a1030, 1).fillRect(x0 - 2, y0 - 2, wTot + 4, 9);
+    for (let i = 0; i < b.maxHp; i++) {
+      const on = i < b.hp, xx = x0 + i * (sw + gap);
+      g.fillStyle(on ? (b.rage ? 0xff9a3c : 0xe8384f) : 0x4a3a5c, 1).fillRect(xx, y0, sw, 5);
+      if (on) g.fillStyle(0xffffff, 0.45).fillRect(xx, y0, sw, 1);
+    }
   },
 
-  bossGiftTaken() {
-    if (!this.boss || this.boss.leaving) return;
-    this.boss.got++;
-    this.tweens.add({ targets: this.boss.label, scale: 1.5, duration: 100, yoyo: true });
+  // picking up the weapon: it flies from the rider into the boss — one notch off, a knock-back and a 1 s stun
+  bossHit(kind) {
+    const b = this.boss;
+    if (!b || b.leaving) return;
+    const dragon = b.type === 'dragon';
+    const p = this.add.image(this.player.x, PY - 6, kind === 'pearl' ? 'ev_pearl' : 'ev_goldball').setDepth(62).setScale(1.4);
+    Snd.sfx('jump');
+    this.tweens.add({ targets: p, x: b.spr.x, y: b.spr.y - (dragon ? 70 : 34), angle: 360, duration: 320, ease: 'Quad.easeIn',
+      onUpdate: () => { if (Math.random() < 0.6) this.hudSpark.emitParticleAt(p.x, p.y, 1); },
+      onComplete: () => {
+        p.destroy();
+        if (this.boss !== b || b.leaving) return;
+        b.hp--;
+        Snd.sfx('boom');
+        this.blast.explode(18, b.spr.x, b.spr.y - (dragon ? 70 : 34));
+        this.sparkle.explode(10, b.spr.x, b.spr.y - (dragon ? 70 : 34));
+        b.spr.setTintFill(0xffffff);
+        this.time.delayedCall(90, () => { if (b.spr.active) { b.spr.clearTint(); if (b.rage) b.spr.setTint(0xffc0d0); } });
+        this.tweens.add({ targets: b.spr, y: b.spr.y + 8, duration: 90, yoyo: true });
+        this.tweens.add({ targets: b.label, alpha: 0.3, duration: 70, yoyo: true, repeat: 2 });
+        if (b.hp <= 0) { this.endBoss(true); return; }
+        b.stunT = 1; b.skill = null; b.flapT = 0;
+        this.beamHide();
+        if (dragon) b.spr.setTexture('bs_dragon_stun');
+        if (b.hp === 1) {                          // last notch: enraged
+          b.rage = true; b.spr.setTint(0xffc0d0);
+          this.notice(dragon ? 'Rồng nổi giận! Còn 1 đòn' : 'Kẻ trộm nổi điên! Còn 1 đòn', FONT_COLORS.red);
+        }
+      } });
   },
 
   endBoss(won) {
@@ -633,7 +656,8 @@ Object.assign(Game.prototype, {
       this.notice('HẠ GỤC ' + name + '! +' + b.reward + ' quà' + extra, FONT_COLORS.green, true);
       if (b.type === 'dragon') b.spr.setTexture('bs_dragon_stun'); else this.tweens.add({ targets: b.spr, angle: 540, duration: 700 });
     } else { this.notice(name + ' đã bỏ đi...', FONT_COLORS.white, true); Snd.sfx(b.type === 'dragon' ? 'v_roar' : 'v_giggle'); }
-    this.tweens.add({ targets: [b.spr, b.label], y: '+=140', alpha: 0, duration: 800, ease: 'Quad.easeIn',
+    b.label.clear();
+    this.tweens.add({ targets: b.spr, y: '+=140', alpha: 0, duration: 800, ease: 'Quad.easeIn',
       onComplete: () => { b.spr.destroy(); b.label.destroy(); if (this.boss === b) this.boss = null; this.musicMood(); } });
     this.nextRow = this.dist + 60;
   },
@@ -652,12 +676,8 @@ Object.assign(Game.prototype, {
     o.hit = true;
     if (this.jumpT > 0) { this.bonusM += 15; popText(this, this.player.x, PY - 30, '+15 m', { size: 9, color: FONT_COLORS.green, hold: 400, depth: 120 }); return; }
     const hop = () => this.launch((26 * o.scaleY) / Math.max(80, this.speed) + 0.15, false);
-    if ((this.ab && (this.ab.type === 'ghost' || this.ab.type === 'snowball')) || this.starT > 0 || this.invuln > 0 || this.devGod) { hop(); return; }
-    if (this.shields > 0) {                       // the shield pops and bounces you over
-      this.puff.explode(14, px, PY); Snd.sfx('shieldbreak');
-      this.shieldBreakFx(); this.shields--; this.updateShields();
-      hop(); return;
-    }
+    // only flying states get you over (ghost, snowball, star, dev god); shields, extra lives and revive don't help
+    if ((this.ab && (this.ab.type === 'ghost' || this.ab.type === 'snowball')) || this.starT > 0 || this.devGod) { hop(); return; }
     // fall: lose a life, drop down the crevasse and pop back up on the far lip
     // (only the scale is animated: killing the player's other tweens used to freeze a lane change
     // half way, leaving the rider stuck between two lanes and crashing into everything)
@@ -665,7 +685,9 @@ Object.assign(Game.prototype, {
     if (this.fallTw) this.fallTw.stop();
     this.fallTw = this.tweens.add({ targets: this.player, scale: 0.2, duration: 220, ease: 'Quad.easeIn', yoyo: true, hold: 260,
       onComplete: () => this.player.setScale(1) });
-    this.hit({ kind: 'chasm', x: px, y: PY, hit: false, angle: 0, setVisible() {} });
+    this.lives = 0; this.updateHearts();
+    softFlash(this, [255, 60, 80], 0.25, 500);
+    this.gameOver();
   },
 
   // fly: up and bigger, shadow shrinks; jumpT makes everything below pass harmlessly
