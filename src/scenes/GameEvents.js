@@ -183,7 +183,7 @@ Object.assign(Game.prototype, {
 
   evInit() {
     this.starT = 0; this.starCd = 0; this.onFire = false;
-    this.happyT = 0;
+    this.happyT = 0; this.fell = null;
     this.nextChasmM = 550 + rnd(0, 150);
     this.nextBossM = 1500;
     this.boss = null; this.bossPending = false; this.bossN = 0; this.beamG = null; this.beams = null;
@@ -683,6 +683,38 @@ Object.assign(Game.prototype, {
     this.nextRow = this.dist + 60;
   },
 
+  // falling into a chasm: the rider rides with the crevasse (it keeps scrolling), tips over the lip,
+  // then tumbles down — shrinking, spinning and fading into the dark — with snow crumbling after him
+  fallInto(o, px) {
+    const p = this.player, hero = this.hero;
+    this.tweens.killTweensOf(p);
+    if (this.laneTween) this.laneTween.stop();
+    this.fell = { o, off: (hero ? this.baseY : PY) - o.y, sink: 0 };
+    this.shadow.setVisible(false);
+    Snd.sfx('fall');
+    this.puff.explode(8, px, PY + 4);
+    const dir = Math.random() < 0.5 ? -1 : 1, f = this.fell;
+    if (hero) p.anims.stop();
+    // 1) a tiny hop off the lip, tipping forward
+    this.tweens.add({ targets: f, sink: -4, duration: 140, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: p, angle: dir * 30, duration: 140, ease: 'Quad.easeOut', onComplete: () => {
+      // 2) the drop: down into the middle of the crevasse, smaller, darker, gone
+      this.tweens.add({ targets: f, sink: 10, duration: 900, ease: 'Quad.easeIn' });
+      this.tweens.add({ targets: p, angle: dir * 300, scale: 0.12, duration: 900, ease: 'Quad.easeIn' });
+      this.tweens.add({ targets: p, alpha: 0, delay: 560, duration: 340 });
+      const dark = { k: 0 };
+      this.tweens.add({ targets: dark, k: 1, duration: 800, onUpdate: () => {
+        const c = Math.round(255 - 170 * dark.k); p.setTint(Phaser.Display.Color.GetColor(c, c, Math.min(255, c + 30)));
+      } });
+      // snow crumbling off the lip after him
+      for (let i = 0; i < 5; i++) this.time.delayedCall(60 + i * 90, () => {
+        const s = this.add.image(px + rnd(-10, 10), o.y - 8, 'px_star').setTint(0xf2f6fc).setDepth(49).setScale(rnd(1, 2));
+        this.tweens.add({ targets: s, y: s.y + 14, scale: 0.2, alpha: 0, duration: 420, ease: 'Quad.easeIn',
+          onComplete: () => s.destroy() });
+      });
+    } });
+  },
+
   // ---------------------------------------------------- touching ramps / chasms
   evTouch(o, px, pyc) {
     if (o.kind === 'ramp') {
@@ -702,12 +734,8 @@ Object.assign(Game.prototype, {
     // fall: lose a life, drop down the crevasse and pop back up on the far lip
     // (only the scale is animated: killing the player's other tweens used to freeze a lane change
     // half way, leaving the rider stuck between two lanes and crashing into everything)
-    Snd.sfx('fall');
-    if (this.fallTw) this.fallTw.stop();
-    this.fallTw = this.tweens.add({ targets: this.player, scale: 0.2, duration: 220, ease: 'Quad.easeIn', yoyo: true, hold: 260,
-      onComplete: () => this.player.setScale(1) });
+    this.fallInto(o, px);
     this.lives = 0; this.updateHearts();
-    softFlash(this, [255, 60, 80], 0.25, 500);
     this.gameOver();
   },
 

@@ -805,7 +805,9 @@ class Game extends Phaser.Scene {
     Snd.sfx('lose');
     this.spray.stop();
     if (this.trailFx) this.trailFx.stop();
-    if (this.hero) {
+    if (this.fell) {
+      // fell into a chasm: fallInto() animates the rider
+    } else if (this.hero) {
       this.player.play('h_crash');
       this.puff.explode(18, this.player.x, this.baseY - 6);
       this.tweens.add({ targets: this.player, y: this.baseY + 14, duration: 700, ease: 'Quad.easeOut' });
@@ -817,7 +819,7 @@ class Game extends Phaser.Scene {
       this.checkMissions();
       const stats = this.runStats();
       const record = this.trial ? false : Prog.saveBest(stats.m);
-      this.time.delayedCall(1100, () => this.scene.start('EndOver', Object.assign(stats, {
+      this.time.delayedCall(this.fell ? 1900 : 1100, () => this.scene.start('EndOver', Object.assign(stats, {
         earned: this.earned, record, prevBest: this.bestM, trial: this.trial, char: this.ch.id, missions: this.runMissions
       })));
       return;
@@ -873,6 +875,7 @@ class Game extends Phaser.Scene {
     const mv = this.speed * dt;
     this.dist += mv;
     this.scrollWorld(mv);
+    if (this.fell) this.player.y = this.fell.o.y + this.fell.off + this.fell.sink;   // rides down with the crevasse
     const px = this.player.x, pyc = PY + 3;
     this.shadow.x = px; this.ring.x = px; this.ring2.x = px;
     this.bigBall.x = px;
