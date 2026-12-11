@@ -86,9 +86,9 @@ Object.assign(Game.prototype, {
     this.evPaint('ev_target', 20, 9, P => {
       for (let y = 0; y < 9; y++) for (let x = 0; x < 20; x++) {
         const d = Math.pow((x - 9.5) / 9.5, 2) + Math.pow((y - 4) / 4, 2);
-        if (d > 0.62 && d <= 1) P('#3aa8e0', x, y);
+        if (d > 0.62 && d <= 1) P('#e8384f', x, y);
       }
-      P('#3aa8e0', 9, 2, 2, 5); P('#3aa8e0', 6, 4, 8, 1);
+      P('#e8384f', 9, 2, 2, 5); P('#e8384f', 6, 4, 8, 1);
     }, false);
     // star (white so it can flash through colours), candy cane, the gift thief on his sled
     this.evPaint('ev_star', 15, 14, P => {
